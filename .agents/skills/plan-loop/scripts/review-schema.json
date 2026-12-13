@@ -1,0 +1,20 @@
+{
+  "type": "object", "additionalProperties": false,
+  "required": ["verdict", "summary", "findings"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["APPROVED", "REVISE"]},
+    "summary": {"type": "string"},
+    "findings": {"type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "severity", "description", "resolved", "evidence"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"}, "severity": {"type": "string", "enum": ["blocking", "nit"]},
+        "description": {"type": "string"}, "resolved": {"type": "boolean"},
+        "evidence": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["path", "lines", "reason"],
+          "properties": {"path": {"type": "string"}, "lines": {"type": "string"}, "reason": {"type": "string"}}
+        }}
+      }
+    }}
+  }
+}

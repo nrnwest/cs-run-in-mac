@@ -1,0 +1,71 @@
+{
+  "verdict": "APPROVED",
+  "summary": "Усі п’ять попередніх зауважень закрито в тексті плану. Відкритих блокувальних зауважень немає. Схвалено план. Реалізацію та сумісність Wine, Steam, CS 1.6 і VAC ще не перевірено. Файлів не змінено.",
+  "findings": [
+    {
+      "id": "prebuilt-library-approval",
+      "severity": "blocking",
+      "description": "Схвалення власника потрібне до використання кожної готової сторонньої бібліотеки, включно з бібліотеками з відкритим кодом.",
+      "resolved": true,
+      "evidence": [
+        {
+          "path": "docs/plans/main.md",
+          "lines": "30",
+          "reason": "Умова переходу вимагає зафіксувати походження, версію, результат перевірки цілісності та схвалення власника."
+        }
+      ]
+    },
+    {
+      "id": "limit-wine-drive-mappings",
+      "severity": "blocking",
+      "description": "План обмежує доступ через прив’язки дисків Wine до запуску інсталятора Steam.",
+      "resolved": true,
+      "evidence": [
+        {
+          "path": "docs/plans/main.md",
+          "lines": "43–45",
+          "reason": "Перевірка прямо охоплює Z:. План вимагає залишити лише потрібні для сумісності каталоги, записати доступні шляхи та обґрунтувати кожен виняток."
+        }
+      ]
+    },
+    {
+      "id": "launcher-install-consent",
+      "severity": "blocking",
+      "description": "Приймання launcher охоплює перше встановлення Steam за згодою власника, запуск клієнта й гри та штатне завершення.",
+      "resolved": true,
+      "evidence": [
+        {
+          "path": "docs/plans/main.md",
+          "lines": "68, 73",
+          "reason": "Після відмови інсталятор не запускається. Після згоди перевіряють стани installing, ready або error і показ помилки в UI. Приймання також вимагає перевірити Open Steam, запуск AppID 10 через Play CS 1.6 та збереження сторонніх процесів Wine під час завершення."
+        }
+      ]
+    },
+    {
+      "id": "vac-pass-criteria",
+      "severity": "blocking",
+      "description": "План визначає умови VAC PASS і статус за відсутності згоди власника.",
+      "resolved": true,
+      "evidence": [
+        {
+          "path": "docs/plans/main.md",
+          "lines": "55–57",
+          "reason": "Без згоди власника передбачено VAC NOT TESTED. Після згоди PASS потребує трьох успішних перевірок — підключення до VAC-secured сервера, 15 хвилин гри та повторного підключення."
+        }
+      ]
+    },
+    {
+      "id": "launcher-missing-prerequisite-tests",
+      "severity": "blocking",
+      "description": "Для SteamService без Wine runtime і GameService без встановленого Steam заплановано окремі цикли RED → GREEN.",
+      "resolved": true,
+      "evidence": [
+        {
+          "path": "docs/plans/main.md",
+          "lines": "69–70",
+          "reason": "Для SteamService тест перевірить стан error і повідомлення про відсутній runtime. Для GameService спроба запуску AppID 10 має дати повідомлення про відсутній Steam і статус гри «не запущено». Обидва тести вимагають нуля викликів запуску процесу."
+        }
+      ]
+    }
+  ]
+}
