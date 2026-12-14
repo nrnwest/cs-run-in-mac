@@ -6,14 +6,16 @@ Run the Windows version of Counter-Strike 1.6 through official Steam and patched
 
 ## Option 1 · CS Mac app (local preview)
 
-**Version 1.0.1 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
+**Version 1.0.2 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
 
-1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.1.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.1.dmg: OK`.
+1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.2.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.2.dmg: OK`.
 2. Open the DMG, drag **CS Mac.app** into Applications and open the copy. If macOS blocks it, stop and report the message. Keep Gatekeeper enabled.
 3. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
 4. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
 
-**Updating from 1.0.0?** Quit Steam and CS Mac, then replace only **CS Mac.app**. Your Steam installation and games stay in the same folder. The update uses available macOS fonts for Chinese, Japanese and Korean text.
+CS Mac stays in the Dock. Click its icon to reopen Steam. Choose **Quit** from the CS Mac Dock menu or press **⌘Q** while CS Mac is active to close Steam and its Wine session. If a game is running, you can cancel.
+
+**Updating from an earlier version?** Quit Steam and CS Mac, then replace only **CS Mac.app**. Your Steam installation and games stay in the same folder. The update uses available macOS fonts for Chinese, Japanese and Korean text.
 
 The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release.md).
 
@@ -78,14 +80,16 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 ## Варіант 1 · Застосунок CS Mac (локальне тестування)
 
-**Версія 1.0.1 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
+**Версія 1.0.2 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
 
-1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.1.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.1.dmg: OK`.
+1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.2.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.2.dmg: OK`.
 2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» та відкрийте копію. Якщо macOS заблокує її, зупиніться й повідомте про помилку. Залиште Gatekeeper увімкненим.
 3. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
 4. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
 
-**Оновлюєте версію 1.0.0?** Закрийте Steam і CS Mac та замініть тільки **CS Mac.app**. Steam та ігри залишаться в тому самому каталозі. Для китайських, японських і корейських символів застосунок використовує доступні шрифти macOS.
+CS Mac залишається в Dock. Натисніть іконку, щоб знову відкрити Steam. Щоб закрити Steam і його сеанс Wine, виберіть **Завершити** в меню іконки CS Mac або натисніть **⌘Q**, коли активний CS Mac. Якщо гра працює, вихід можна скасувати.
+
+**Оновлюєте попередню версію?** Закрийте Steam і CS Mac та замініть тільки **CS Mac.app**. Steam та ігри залишаться в тому самому каталозі. Для китайських, японських і корейських символів застосунок використовує доступні шрифти macOS.
 
 Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release.md).
 

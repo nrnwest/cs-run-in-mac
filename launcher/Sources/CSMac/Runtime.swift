@@ -63,7 +63,7 @@ struct ResultData {
 }
 
 struct ProcessRunner {
-    func run(_ command: Command, capture: Bool = false) async throws -> ResultData {
+    func run(_ command: Command, capture: Bool = false, timeout: TimeInterval? = nil) async throws -> ResultData {
         try Task.checkCancellation()
         let child = Process()
         child.executableURL = command.executable
@@ -75,6 +75,13 @@ struct ProcessRunner {
         child.standardOutput = capture ? out : FileHandle.nullDevice
         child.standardError = capture ? err : FileHandle.nullDevice
         try child.run()
+        let deadline = DispatchWorkItem {
+            if child.isRunning { child.terminate() }
+        }
+        if let timeout {
+            DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
+        }
+        defer { deadline.cancel() }
         return try await withTaskCancellationHandler {
             let result = await Task.detached {
                 let reader = Task.detached {

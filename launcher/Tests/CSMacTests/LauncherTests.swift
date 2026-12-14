@@ -188,3 +188,38 @@ extension LauncherTests {
         XCTAssertFalse(model.busy)
     }
 }
+
+extension LauncherTests {
+    @MainActor func testShutdown() async throws {
+        let builder = CommandBuilder(runtime: RuntimeLocator(resources: root), prefix: root)
+        for (answers, allow, expected, finished) in [
+            ([20], false, ["shutdown"], false),
+            ([20,0,0], true, ["shutdown","shutdown-confirmed","-w"], true),
+            ([0,0], false, ["shutdown","-w"], true),
+            ([0,15,20], false, ["shutdown","-w","game-status"], false),
+            ([21,15,0,0,15,0,0], false, ["shutdown","-w","game-status","-s","-w","-k","-w"], true)
+        ] {
+            var calls = [String]()
+            var prompts = 0
+            let session = Shutdown(builder: builder, bridge: "test.exe") { cmd, _ in
+                XCTAssertEqual(cmd.env["WINEPREFIX"],self.root.path)
+                XCTAssertEqual(cmd.executable.deletingLastPathComponent().path,
+                               self.root.appendingPathComponent("runtime/bin").path)
+                calls.append(cmd.args.last!)
+                return Int32(answers[calls.count - 1])
+            }
+            let done = try await session.stop { _ in prompts += 1; return allow }
+            XCTAssertEqual(done, finished)
+            XCTAssertEqual(calls, expected)
+            XCTAssertEqual(prompts, answers.contains(20) ? 1 : 0)
+        }
+    }
+
+    func testBoundedWait() async throws {
+        let command = Command(executable: URL(fileURLWithPath: "/bin/sleep"), args: ["12"], env: [:])
+        let start = Date()
+        let result = try await ProcessRunner().run(command, timeout: 0.1)
+        XCTAssertNotEqual(result.status, 0)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3)
+    }
+}

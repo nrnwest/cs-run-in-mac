@@ -121,5 +121,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.0.1')
+        self.assertEqual(release.VERSION, '1.0.2')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
+
+    def test_dock_lifecycle(self):
+        app = (ROOT / 'launcher/Sources/CSMac/App.swift').read_text()
+        self.assertIn('setActivationPolicy(.regular)', app)
+        self.assertIn('applicationShouldHandleReopen', app)
+        self.assertIn('applicationShouldTerminate', app)
+        self.assertIn('reply(toApplicationShouldTerminate:', app)
+        self.assertIn('keyEquivalent: "q"', app)

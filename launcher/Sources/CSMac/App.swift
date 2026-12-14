@@ -10,10 +10,14 @@ final class Launcher: NSObject, NSApplicationDelegate {
     private let status = NSTextField(labelWithString: "")
     private let progress = NSProgressIndicator()
 
+    private lazy var service = SteamService(builder: CommandBuilder(runtime: runtime, prefix: prefix))
+    private var opening: Task<Void, Never>?
+    private var quitting = false
+
     static func main() {
         let app = NSApplication.shared
         let delegate = Launcher()
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
     }
@@ -22,7 +26,54 @@ final class Launcher: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(activateWine(_:)),
             name: Notification.Name("WineAppWillActivateNotification"), object: nil,
             suspensionBehavior: .deliverImmediately)
-        Task { await launch() }
+        let menu = NSMenu()
+        let application = NSMenu()
+        application.addItem(withTitle: "Quit CS Mac", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let item = NSMenuItem()
+        menu.addItem(item)
+        item.submenu = application
+        NSApp.mainMenu = menu
+        open()
+    }
+
+    private func open() {
+        guard !quitting, opening == nil else { return }
+        opening = Task {
+            await launch()
+            opening = nil
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag { panel?.makeKeyAndOrderFront(nil) } else { open() }
+        return false
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !quitting else { return .terminateLater }
+        quitting = true
+        opening?.cancel()
+        Task {
+            await opening?.value
+            var ok = !service.startedWine
+            do {
+                if !ok {
+                    try service.validatePrefix()
+                    try service.stageBridge()
+                    let runner = service.runner
+                    let shutdown = Shutdown(builder: service.builder, bridge: service.bridge.lastPathComponent) {
+                        try await runner.run($0, timeout: $1).status
+                    }
+                    ok = try await shutdown.stop(confirm: Shutdown.confirmQuit)
+                }
+            } catch {
+                NSApp.activate(ignoringOtherApps: true)
+                NSAlert(error: error).runModal()
+            }
+            if ok { service.cleanup() } else { quitting = false }
+            sender.reply(toApplicationShouldTerminate: ok)
+        }
+        return .terminateLater
     }
 
     @objc private func activateWine(_ note: Notification) {
@@ -57,7 +108,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
     }
 
     private func launch() async {
-        let service = SteamService(builder: CommandBuilder(runtime: runtime, prefix: prefix))
+        let service = self.service
+        handedOff = false
         let model = LauncherModel(installed: { service.installed }, check: { [runtime] in
             guard getuid() != 0, getuid() == geteuid(), ProcessInfo.processInfo.environment["SUDO_USER"] == nil
             else { throw Failure("Запустіть застосунок без sudo.") }
@@ -72,14 +124,15 @@ final class Launcher: NSObject, NSApplicationDelegate {
             try await model.start {
                 handedOff = true
                 panel?.orderOut(nil)
+                panel = nil
             }
         } catch {
             panel?.orderOut(nil)
+            panel = nil
+            guard !quitting else { return }
             let alert = NSAlert(error: error)
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()
         }
-        service.cleanup()
-        NSApp.terminate(nil)
     }
 }

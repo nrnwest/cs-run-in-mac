@@ -154,8 +154,57 @@ static int launch(BOOL setup)
     return result;
 }
 
+static int game_status(void)
+{
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS,0);
+    PROCESSENTRY32W entry = {.dwSize = sizeof entry};
+    if (snapshot == INVALID_HANDLE_VALUE) return 22;
+    BOOL more = Process32FirstW(snapshot,&entry);
+    int status = more ? 0 : 22;
+    for (; more; more = Process32NextW(snapshot,&entry)) {
+        if (!_wcsicmp(entry.szExeFile,L"hl.exe")) { status = 20; break; }
+        HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,entry.th32ProcessID);
+        if (!proc) continue;
+        WCHAR path[1024];
+        DWORD size = ARRAYSIZE(path);
+        if (QueryFullProcessImageNameW(proc,0,path,&size)) {
+            CharLowerBuffW(path,size);
+            if (wcsstr(path,L"\\steamapps\\common\\")) status = 20;
+        }
+        CloseHandle(proc);
+        if (status) break;
+    }
+    CloseHandle(snapshot);
+    return status;
+}
+
+static int stop_client(BOOL confirmed)
+{
+    if (!confirmed) {
+        int status = game_status();
+        if (status) return status;
+    }
+    if (!running()) return 0;
+    STARTUPINFOW startup = {.cb = sizeof startup};
+    PROCESS_INFORMATION process = {0};
+    WCHAR command[MAX_PATH + 32];
+    swprintf(command,ARRAYSIZE(command),L"\"%ls\" -shutdown",client);
+    if (!CreateProcessW(client,command,NULL,NULL,FALSE,0,NULL,directory,&startup,&process))
+        return 21;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    for (unsigned i = 0; i < 80; i++) {
+        Sleep(200);
+        if (!running()) return 0;
+    }
+    return 21;
+}
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR args, int show)
 {
+    if (!wcscmp(args,L"shutdown")) return stop_client(FALSE);
+    if (!wcscmp(args,L"shutdown-confirmed")) return stop_client(TRUE);
+    if (!wcscmp(args,L"game-status")) return game_status();
     if (!wcscmp(args,L"fonts")) return fonts();
     if (!wcscmp(args,L"install")) return launch(TRUE);
     if (!wcscmp(args,L"open")) return launch(FALSE);

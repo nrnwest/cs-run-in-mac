@@ -63,6 +63,7 @@ final class SteamService {
     var bridge: URL { disk.appendingPathComponent(identifier + ".exe") }
     var setup: URL { disk.appendingPathComponent(identifier + ".setup.exe") }
     private var staged = [URL]()
+    private(set) var startedWine = false
 
     init(builder: CommandBuilder) { self.builder = builder }
 
@@ -140,6 +141,7 @@ final class SteamService {
         await report("Перевіряю SHA-256 і підпис Valve…", nil)
         try await Self.verify(file, hash: hash, tool: runtime.verifier)
         await report("Налаштовую окремий каталог Wine…", nil)
+        startedWine = true
         try await execute(builder.wine(["wineboot", "-i"]))
         try Self.limit(prefix)
         try fm.copyItem(at: file, to: setup)
@@ -147,12 +149,21 @@ final class SteamService {
         guard try digest(setup) == hash else { throw Failure("Пошкоджено копію SteamSetup.") }
     }
 
-    func handoff(installing: Bool) async throws {
+    func stageBridge() throws {
         if staged.contains(bridge) == false {
             let resource = builder.runtime.resources.appendingPathComponent("steam-bridge.exe")
             try fm.copyItem(at: resource, to: bridge)
             staged.append(bridge)
-            guard try digest(resource) == digest(bridge) else { throw Failure("Пошкоджено компонент запуску.") }
+        }
+        let source = builder.runtime.resources.appendingPathComponent("steam-bridge.exe")
+        guard try digest(source) == digest(bridge) else { throw Failure("Пошкоджено компонент запуску.") }
+    }
+
+    func handoff(installing: Bool) async throws {
+        let first = !staged.contains(bridge)
+        try stageBridge()
+        startedWine = true
+        if first {
             try await execute(builder.wine(["C:\\" + bridge.lastPathComponent, "fonts"]))
         }
         try await execute(builder.wine(["C:\\" + bridge.lastPathComponent, installing ? "install" : "open"]))
