@@ -43,6 +43,12 @@ We designed this project so you can **check exactly what goes into your Wine bui
 
 Steam login, a local map, sound, keyboard, and mouse worked on the M4 Pro development setup. Online play, VAC, and bit-for-bit reproducibility remain unverified. Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
 
+## License
+
+The project's original launcher, scripts, tests, and documentation are available under the [MIT License](LICENSE). You may use, modify, and distribute them, including commercially. Keep the copyright notice for **nrnwest** and the MIT permission notice in all copies or substantial portions.
+
+Wine and its patches remain under LGPL-2.1-or-later. Other dependencies retain their [original licenses](licenses/). See [sources.lock](sources.lock) for details.
+
 ---
 
 <a id="uk"></a>
@@ -89,3 +95,9 @@ Steam login, a local map, sound, keyboard, and mouse worked on the M4 Pro develo
 - Префікс Wine у `~/.cs-run-in-mac/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
 
 На M4 Pro у збірці розробника працювали вхід у Steam, локальна карта, звук, клавіатура й миша. Онлайн-гру, VAC та бітову відтворюваність не підтверджено. Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
+
+## Ліцензія
+
+Створені для проєкту застосунок, скрипти, тести й документація доступні за [ліцензією MIT](LICENSE). Їх можна використовувати, змінювати й поширювати, зокрема з комерційною метою. У всіх копіях або суттєвих частинах зберігайте повідомлення про авторські права **nrnwest** та текст дозволу MIT.
+
+Wine і патчі до нього залишаються під LGPL-2.1-or-later. Інші залежності зберігають [оригінальні ліцензії](licenses/). Подробиці наведено в [sources.lock](sources.lock).
