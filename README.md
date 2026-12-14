@@ -41,13 +41,17 @@ We designed this project so you can **check exactly what goes into your Wine bui
 - To build in stages, run `./install.sh --deps-only`, then `./install.sh --build-only`. Neither downloads Steam. Run `./install.sh` afterwards to reuse the completed build and install Steam. The installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file, installation stops until the new version is verified.
 - The Wine prefix at `~/.cs-run-in-mac/prefix` is **not a security sandbox**. The installer removes external drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
 
-Steam login, a local map, sound, keyboard, and mouse worked on the M4 Pro development setup. Online play, VAC, and bit-for-bit reproducibility remain unverified. Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
+I tested Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. VAC compatibility and bit-for-bit build reproducibility remain unverified. Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
 
 ## License
 
 The project's original launcher, scripts, tests, and documentation are available under the [MIT License](LICENSE). You may use, modify, and distribute them, including commercially. Keep the copyright notice for **nrnwest** and the MIT permission notice in all copies or substantial portions.
 
 Wine and its patches remain under LGPL-2.1-or-later. Other dependencies retain their [original licenses](licenses/). See [sources.lock](sources.lock) for details.
+
+## Contact
+
+For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gmail.com).
 
 ---
 
@@ -94,10 +98,14 @@ Wine and its patches remain under LGPL-2.1-or-later. Other dependencies retain t
 - Для поетапної збірки виконайте `./install.sh --deps-only`, потім `./install.sh --build-only`. Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh`, щоб використати готову збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо Valve замінить файл, встановлення зупиниться до перевірки нової версії.
 - Префікс Wine у `~/.cs-run-in-mac/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
 
-На M4 Pro у збірці розробника працювали вхід у Steam, локальна карта, звук, клавіатура й миша. Онлайн-гру, VAC та бітову відтворюваність не підтверджено. Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
+Я перевірив Counter-Strike 1.6 на своєму M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Сумісність із VAC та бітову відтворюваність збірки ще не підтверджено. Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
 
 ## Ліцензія
 
 Створені для проєкту застосунок, скрипти, тести й документація доступні за [ліцензією MIT](LICENSE). Їх можна використовувати, змінювати й поширювати, зокрема з комерційною метою. У всіх копіях або суттєвих частинах зберігайте повідомлення про авторські права **nrnwest** та текст дозволу MIT.
 
 Wine і патчі до нього залишаються під LGPL-2.1-or-later. Інші залежності зберігають [оригінальні ліцензії](licenses/). Подробиці наведено в [sources.lock](sources.lock).
+
+## Контакти
+
+Якщо маєте запитання чи пропозиції, пишіть мені на [nrnwest@gmail.com](mailto:nrnwest@gmail.com).
