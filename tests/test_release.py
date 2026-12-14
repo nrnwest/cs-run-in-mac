@@ -1,0 +1,116 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import wine
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_portable(self):
+        spec = json.loads((ROOT / 'sources.lock').read_text())['wine']
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            for name in ['lib/libgnutls.30.dylib', 'lib/libfreetype.6.dylib',
+                         'include/gnutls/gnutls.h', 'include/freetype2/ft2build.h']:
+                path = work / name
+                path.parent.mkdir(exist_ok=True, parents=True)
+                path.touch()
+            with patch.object(wine, 'verify', return_value=work / 'archive'), \
+                 patch('subprocess.Popen', side_effect=InterruptedError) as proc:
+                with self.assertRaises(InterruptedError):
+                    wine.build(work, spec, freetype=work, gnutls=work, portable=True)
+            env = proc.call_args.kwargs['env']
+            for name, lib in [('gnutls', 'libgnutls.30.dylib'), ('freetype', 'libfreetype.6.dylib')]:
+                self.assertEqual(env['ac_cv_lib_soname_' + name], '@loader_path/' + lib)
+
+    def test_external_links(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'external').symlink_to('/Users')
+            with self.assertRaises(ValueError):
+                release.check_tree(root)
+
+    def test_private_data(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'loginusers.vdf').touch()
+            with self.assertRaises(ValueError):
+                release.check_tree(root)
+
+    def test_verifier_sources(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'openssl-4.1.0.tar.gz').write_bytes(b'wrong')
+            result = subprocess.run(['sh', 'scripts/build-verifier.sh', tmp], cwd=ROOT,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('FAILED', result.stdout + result.stderr)
+            self.assertFalse((Path(tmp) / 'openssl-4.1.0').exists())
+
+    def test_dependency_rewrite(self):
+        from scripts import release
+        self.assertEqual(release.link_target('/old path/lib/libgmp.10.dylib', {'libgmp.10.dylib'}),
+                         '@loader_path/libgmp.10.dylib')
+        for name in ['/usr/lib/libz.1.dylib', '/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation']:
+            self.assertEqual(release.link_target(name, set()), name)
+        with self.assertRaises(ValueError):
+            release.link_target('/opt/homebrew/unknown.dylib', set())
+
+    def test_manifest(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'file').write_bytes(b'abc')
+            (root / 'alias').symlink_to('file')
+            release.check_tree(root)
+            values = release.hashes(root)
+            self.assertEqual(values['alias'], values['file'])
+            self.assertEqual(values['file'], 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+
+    def test_sbom_and_checksums(self):
+        from scripts import release
+        names = {item['name'] for item in release.sbom()['components']}
+        self.assertEqual(names, {'Wine', 'FreeType', 'gmp', 'nettle', 'libtasn1', 'gnutls',
+                                 'osslsigncode', 'openssl'})
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'sample.dmg').write_bytes(b'abc')
+            release.checksums(root)
+            self.assertEqual((root / 'SHA256SUMS').read_text(),
+                             'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  sample.dmg\n')
+
+    def test_local_paths(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'sample.so').write_bytes(b'fake' + b'/private/' + b'tmp/example/lib')
+            with self.assertRaises(ValueError):
+                release.check_tree(root)
+
+    def test_verify_bundle(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'file').write_bytes(b'abc')
+            manifest = {'files': release.hashes(root)}
+            release.verify_files(root, manifest)
+            (root / 'file').write_bytes(b'abd')
+            with self.assertRaises(ValueError):
+                release.verify_files(root, manifest)
+            (root / 'file').write_bytes(b'abc')
+            (root / 'extra').touch()
+            with self.assertRaises(ValueError):
+                release.verify_files(root, manifest)
+
+    def test_locked_verifier(self):
+        lock = json.loads((ROOT / 'sources.lock').read_text())
+        script = (ROOT / 'scripts/build-verifier.sh').read_text()
+        self.assertEqual(len(lock['release_verifier']), 2)
+        for spec in lock['release_verifier']:
+            self.assertIn(' '.join([spec['archive'], spec['url'], spec['sha256']]), script)

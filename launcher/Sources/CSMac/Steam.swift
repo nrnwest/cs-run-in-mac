@@ -1,0 +1,150 @@
+import Foundation
+
+final class Download: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let report: Report
+    private var completion: CheckedContinuation<URL, Error>?
+    init(_ report: @escaping Report) { self.report = report }
+
+    func fetch(_ url: URL) async throws -> URL {
+        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        let task = session.downloadTask(with: url)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                completion = continuation
+                task.resume()
+            }
+        } onCancel: { task.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        completion?.resume(throwing: error ?? Failure("Помилка завантаження Steam."))
+        completion = nil
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(request.url?.scheme == "https" ? request : nil)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        guard let response = downloadTask.response as? HTTPURLResponse,
+              response.statusCode == 200, response.url?.scheme == "https",
+              downloadTask.countOfBytesReceived <= 64 * 1024 * 1024 else { return }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            try FileManager.default.moveItem(at: location, to: file)
+            completion?.resume(returning: file)
+        } catch { completion?.resume(throwing: error) }
+        completion = nil
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytes: Int64,
+                    totalBytesWritten total: Int64, totalBytesExpectedToWrite size: Int64) {
+        if total > 64 * 1024 * 1024 { downloadTask.cancel(); return }
+        let value = Self.progress(total: total, size: size)
+        Task { @MainActor in report(value.label, value.fraction) }
+    }
+
+    static func progress(total: Int64, size: Int64) -> (label: String, fraction: Double?) {
+        let fraction = size > 0 ? min(1, Double(total) / Double(size)) : nil
+        let label = fraction.map { "Завантажую Steam… " + String(Int($0 * 100)) + "%" }
+            ?? "Завантажую Steam… " + ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+        return (label, fraction)
+    }
+}
+
+struct SteamService {
+    let builder: CommandBuilder
+    let runner = ProcessRunner()
+    let fm = FileManager.default
+    var prefix: URL { builder.prefix }
+    var disk: URL { prefix.appendingPathComponent("drive_c") }
+    var installed: Bool {
+        fm.isReadableFile(atPath: disk.appendingPathComponent("Program Files (x86)/Steam/steam.exe").path)
+    }
+
+    static func limit(_ root: URL) throws {
+        let fm = FileManager.default
+        let drives = root.appendingPathComponent("dosdevices")
+        let disk = root.appendingPathComponent("drive_c")
+        let users = disk.appendingPathComponent("users")
+        let issue = Failure("Не вдалося перевірити диски Wine.")
+        func link(_ url: URL) throws -> Bool {
+            try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true
+        }
+        for folder in [root, drives, disk, users] {
+            if try link(folder) { throw issue }
+        }
+        let c = drives.appendingPathComponent("c:")
+        guard try link(c), c.resolvingSymlinksInPath().path == disk.resolvingSymlinksInPath().path
+        else { throw issue }
+        for item in try fm.contentsOfDirectory(at: drives, includingPropertiesForKeys: nil)
+            where item.lastPathComponent != "c:" {
+            guard try link(item) else { throw issue }
+            if unlink(item.path) != 0 { throw issue }
+        }
+        for user in try fm.contentsOfDirectory(at: users, includingPropertiesForKeys: nil) {
+            if try link(user) { throw issue }
+            if !user.hasDirectoryPath { continue }
+            for item in try fm.contentsOfDirectory(at: user, includingPropertiesForKeys: nil) {
+                if try link(item), !item.resolvingSymlinksInPath().path.hasPrefix(disk.resolvingSymlinksInPath().path + "/") {
+                    if unlink(item.path) != 0 { throw issue }
+                    try fm.createDirectory(at: item, withIntermediateDirectories: false)
+                }
+            }
+        }
+    }
+
+    static func verify(_ file: URL, hash: String, tool: URL) async throws {
+        guard try digest(file) == hash else { throw Failure("SHA-256 SteamSetup не збігається. Перевірте оновлення CS Mac.") }
+        let command = Command(executable: tool, args: ["verify", "-CAfile", "/etc/ssl/cert.pem", "-in", file.path],
+                              env: ["PATH": "/usr/bin:/bin", "LC_ALL": "C"])
+        let result = try await ProcessRunner().run(command, capture: true)
+        guard result.status == 0, result.output.contains("Subject: CN=Valve Corp.,") else {
+            throw Failure("Не вдалося перевірити підпис Valve. Перевірте мережу та дату на Mac.")
+        }
+    }
+
+    func run(_ action: Action, report: @escaping Report) async throws {
+        let base = prefix.deletingLastPathComponent()
+        try fm.createDirectory(at: base, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        for url in [base, prefix, disk] where (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw Failure("Каталог CS Mac містить неочікуване посилання.")
+        }
+        if action != .install {
+            guard installed else { throw Failure("Steam не встановлено.") }
+            await report("Передаю команду Steam…", nil)
+            try await execute(builder.steam(game: action == .game))
+            return
+        }
+        let runtime = builder.runtime
+        let spec = try JSONDecoder().decode([String:String].self, from: Data(contentsOf: runtime.resources.appendingPathComponent("steam.json")))
+        guard let hash = spec["sha256"], let url = URL(string: spec["url"] ?? ""),
+              url.scheme == "https", url.host == "cdn.akamai.steamstatic.com" else {
+            throw Failure("Не вдалося перевірити адресу Steam.")
+        }
+        await report("Завантажую Steam з сервера Valve…", nil)
+        let file = try await Download(report).fetch(url)
+        defer { try? fm.removeItem(at: file) }
+        await report("Перевіряю SHA-256 і підпис Valve…", nil)
+        try await Self.verify(file, hash: hash, tool: runtime.verifier)
+        await report("Налаштовую окремий каталог Wine…", nil)
+        try await execute(builder.wine(["wineboot", "-i"]))
+        try Self.limit(prefix)
+        let name = UUID().uuidString + ".exe"
+        let target = disk.appendingPathComponent(name)
+        try fm.copyItem(at: file, to: target)
+        defer { try? fm.removeItem(at: target) }
+        guard try digest(target) == hash else { throw Failure("Пошкоджено копію SteamSetup.") }
+        await report("Залиште типовий шлях і зніміть прапорець запуску Steam наприкінці.", nil)
+        try await execute(builder.wine(["start", "/wait", "C:\\" + name]))
+    }
+
+    private func execute(_ command: Command) async throws {
+        let result = try await runner.run(command)
+        if result.status != 0 { throw Failure("Wine завершився з кодом \(result.status).") }
+    }
+}

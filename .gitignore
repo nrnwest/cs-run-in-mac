@@ -18,3 +18,6 @@ dosdevices/
 steamapps/
 userdata/
 build/
+launcher/.build/
+launcher/.swiftpm/
+*.dmg

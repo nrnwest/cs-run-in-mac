@@ -71,7 +71,7 @@ def fetch(root, spec):
 
 
 def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/wine',
-          archive_root=None):
+          archive_root=None, portable=False):
     uid = os.geteuid()
     if uid == 0 or uid != os.getuid() or 'SUDO_USER' in os.environ:
         raise PermissionError('Запустіть збірку без sudo та підвищення привілеїв')
@@ -118,10 +118,17 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
         env['GNUTLS_CFLAGS'] = '-I../gnutls/include'
         env['GNUTLS_LIBS'] = '-L../gnutls/lib -lgnutls'
         env['ac_cv_lib_soname_gnutls'] = str(tls_library)
+    if portable:
+        if not (gnutls and freetype):
+            raise ValueError('Для переносимої збірки потрібні обидві бібліотеки')
+        for name, path in [('gnutls', tls_library), ('freetype', library)]:
+            env['ac_cv_lib_soname_' + name] = '@loader_path/' + path.name
+        configure += ['--disable-tests', '--prefix=/usr/local']
+        env.update(CFLAGS='-O2 -g0', CXXFLAGS='-O2 -g0')
     commands = [
         ['/usr/bin/tar', '-xf', str(archive.absolute()), '-C', '..'],
         configure,
-        ['/usr/bin/arch', '-x86_64', '/usr/bin/make', '-j4'],
+        ['/usr/bin/arch', '-x86_64', '/usr/bin/make', '-j10' if portable else '-j4'],
     ]
     with (run / 'build.log').open('x') as log:
         print(f'Журнал: {log.name}', file=sys.stderr, flush=True)
@@ -141,7 +148,11 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
                     raise subprocess.CalledProcessError(status, command)
             if command == configure and gnutls is not None:
                 config = (work / 'include/config.h').read_text().splitlines()
-                for setting in (f'SONAME_LIBGNUTLS "{tls_library}"', 'HAVE_GNUTLS_CIPHER_INIT 1'):
+                soname = env['ac_cv_lib_soname_gnutls']
+                required = [f'SONAME_LIBGNUTLS "{soname}"', 'HAVE_GNUTLS_CIPHER_INIT 1']
+                if portable:
+                    required.append('SONAME_LIBFREETYPE "@loader_path/libfreetype.6.dylib"')
+                for setting in required:
                     if f'#define {setting}' not in config:
                         raise ValueError(f'Wine configure не підтвердив {setting}')
     files = [work / 'loader/wine', work / 'server/wineserver',

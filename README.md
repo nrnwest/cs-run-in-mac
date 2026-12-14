@@ -1,10 +1,23 @@
 # Counter-Strike 1.6 on Apple Silicon Macs
 
-Build Wine 11.0 on your Mac, install the official Windows Steam client, and launch your copy of Counter-Strike 1.6 from Steam. The installer also creates a **Steam Wine.app** desktop shortcut.
+Run the Windows version of Counter-Strike 1.6 through official Steam and patched Wine 11.0. Both options require Rosetta, an internet connection and a Steam account that owns the game. Steam is downloaded from Valve on your Mac. Your login and game files stay on your machine.
 
 [Українською](#uk)
 
-## Install
+## Option 1 · CS Mac app (local preview)
+
+**Version 1.0.0 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
+
+1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.0.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.0.dmg: OK`.
+2. Open the DMG, drag **CS Mac.app** into Applications and open the copy. If macOS blocks it, stop and report the message. Keep Gatekeeper enabled.
+3. Click **Установити Steam** (Install Steam), then **Завантажити** (Download). The app checks the SHA-256 and Valve signature before opening Windows Setup. Keep the default folder and uncheck **Run Steam** at the end.
+4. Choose **Open Steam**, sign in and install Counter-Strike from your library. Launch it there or use **Play CS 1.6** on subsequent starts.
+
+The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release.md).
+
+## Option 2 · Build from source
+
+This option creates a **Steam Wine.app** desktop shortcut. It can be used independently of the DMG.
 
 You need an Apple Silicon Mac, a Steam account that owns Counter-Strike 1.6, and an internet connection for the tools, Steam, and the game. Use your regular macOS account. Your home directory path must have no spaces.
 
@@ -59,9 +72,22 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 # Counter-Strike 1.6 на Mac з Apple Silicon
 
-Зберіть Wine 11.0 на своєму Mac, установіть офіційний Windows Steam і запускайте свою копію Counter-Strike 1.6 через Steam. Інсталятор також створить ярлик **Steam Wine.app** на робочому столі.
+Запускайте Windows-версію Counter-Strike 1.6 через офіційний Steam і Wine 11.0 з патчами. Для обох варіантів потрібні Rosetta, інтернет і обліковий запис Steam із придбаною грою. Steam завантажується із серверів Valve на ваш Mac. Дані входу й файли гри зберігаються у вас.
 
-## Встановлення
+## Варіант 1 · Застосунок CS Mac (локальне тестування)
+
+**Версія 1.0.0 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
+
+1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.0.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.0.dmg: OK`.
+2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» та відкрийте копію. Якщо macOS заблокує її, зупиніться й повідомте про помилку. Залиште Gatekeeper увімкненим.
+3. Натисніть **Установити Steam**, потім **Завантажити**. Застосунок перевірить SHA-256 і підпис Valve перед запуском Windows-інсталятора. Залиште типовий каталог і зніміть прапорець **Запустити Steam** наприкінці.
+4. Виберіть **Open Steam**, увійдіть і встановіть Counter-Strike з бібліотеки. Запускайте гру звідти або кнопкою **Play CS 1.6** під час наступних запусків.
+
+Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release.md).
+
+## Варіант 2 · Збірка з вихідного коду
+
+Цей варіант створює ярлик **Steam Wine.app** на робочому столі й працює незалежно від DMG.
 
 Потрібні Mac з Apple Silicon, обліковий запис Steam із придбаною Counter-Strike 1.6 та інтернет для завантаження інструментів, Steam і гри. Використовуйте свій звичайний обліковий запис macOS. Шлях до домашнього каталогу має бути без пробілів.
 

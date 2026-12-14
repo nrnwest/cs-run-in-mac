@@ -1,0 +1,98 @@
+import Foundation
+import CryptoKit
+
+struct Failure: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+}
+
+func digest(_ url: URL) throws -> String {
+    let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
+    return SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+}
+
+struct RuntimeLocator {
+    let resources: URL
+    var binary: URL { resources.appendingPathComponent("runtime/bin/wine") }
+    var verifier: URL { resources.appendingPathComponent("osslsigncode") }
+
+    func check() throws {
+        let issue = Failure("Wine відсутній або пошкоджений. Перевстановіть CS Mac.")
+        let manifest = resources.appendingPathComponent("runtime.json")
+        let hashes = try JSONDecoder().decode([String:String].self, from: Data(contentsOf: manifest))
+        guard hashes["runtime/bin/wine"] != nil, hashes["osslsigncode"] != nil,
+              FileManager.default.isExecutableFile(atPath: binary.path),
+              FileManager.default.isExecutableFile(atPath: verifier.path) else { throw issue }
+        let base = resources.resolvingSymlinksInPath().path + "/"
+        for (name, hash) in hashes {
+            let item = resources.appendingPathComponent(name)
+            guard item.resolvingSymlinksInPath().path.hasPrefix(base), try digest(item) == hash
+            else { throw issue }
+        }
+    }
+}
+
+struct Command {
+    let executable: URL
+    let args: [String]
+    let env: [String:String]
+}
+
+struct CommandBuilder {
+    let runtime: RuntimeLocator
+    let prefix: URL
+
+    func wine(_ args: [String]) -> Command {
+        var env = ProcessInfo.processInfo.environment.filter {
+            ["HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_CTYPE"].contains($0.key)
+        }
+        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+        env["WINEPREFIX"] = prefix.path
+        env["WINEDEBUG"] = "-all"
+        env["WINE_CS_STEAM_GPU"] = "1"
+        env["WINEDLLOVERRIDES"] = "mscoree,mshtml,gameoverlayrenderer="
+        return Command(executable: runtime.binary, args: args, env: env)
+    }
+
+    func steam(game: Bool) -> Command {
+        wine([#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"] +
+             (game ? ["-applaunch", "10"] : []))
+    }
+}
+
+struct ResultData {
+    let status: Int32
+    let output: String
+    let errors: String
+}
+
+struct ProcessRunner {
+    func run(_ command: Command, capture: Bool = false) async throws -> ResultData {
+        try Task.checkCancellation()
+        let child = Process()
+        child.executableURL = command.executable
+        child.arguments = command.args
+        child.environment = command.env
+        child.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        let out = Pipe(), err = Pipe()
+        child.standardInput = FileHandle.nullDevice
+        child.standardOutput = capture ? out : FileHandle.nullDevice
+        child.standardError = capture ? err : FileHandle.nullDevice
+        try child.run()
+        return try await withTaskCancellationHandler {
+            let result = await Task.detached {
+                let reader = Task.detached {
+                    capture ? err.fileHandleForReading.readDataToEndOfFile() : Data()
+                }
+                let data = capture ? out.fileHandleForReading.readDataToEndOfFile() : Data()
+                child.waitUntilExit()
+                return ResultData(status: child.terminationStatus, output: String(decoding: data, as: UTF8.self),
+                                  errors: String(decoding: await reader.value, as: UTF8.self))
+            }.value
+            try Task.checkCancellation()
+            return result
+        } onCancel: {
+            if child.isRunning { child.terminate() }
+        }
+    }
+}
