@@ -1,0 +1,344 @@
+{
+  "wine": {
+    "tag": "wine-11.0",
+    "repository": "https://gitlab.winehq.org/wine/wine.git",
+    "commit": "db11d0fe6a169c457e23d007e20404643d067aa8",
+    "patches": [
+      {
+        "file": "0001-steam-webhelper.patch",
+        "commit": "623d6520280bd9778ed7aa8ba04b3f7c42912b69",
+        "origin": "Власна зміна kernelbase у гілці cs-mac/11.0",
+        "reference": "https://github.com/ByMedion/macos-wine-steam/issues/7",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "a4db5dbf1e944a223c53d2ea398be8454cb815f4923a6ef14b028d16d31e2c0b"
+      },
+      {
+        "file": "0002-wow64cpu-rosetta.patch",
+        "commit": "cd68a2488cdf0fb46e5ac55c526a1d5f9afc869f",
+        "origin": "CodeWeavers CrossOver 26.3.0, CW 20760",
+        "reference": "https://bugs.winehq.org/show_bug.cgi?id=60034",
+        "source_url": "https://media.codeweavers.com/pub/crossover/source/crossover-sources-26.3.0.tar.gz",
+        "source_sha256": "ac99c8ca4b3848f3e81784135f023df266b61c2345726ea55a50b3e030dd6872",
+        "source_file": "sources/wine/dlls/wow64cpu/cpu.c",
+        "source_file_sha256": "8e4a50f83b61ff8767d47aa99219583bd72901773458d618ddb56347b2e90ed8",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "ae539027282d5d13ecc64baac780f9ff5c00f151bdd07e5909bcca7fee9e55b7"
+      }
+    ],
+    "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",
+    "signature_sha256": "854cf21b1fdb3f01f581413e5c9a50b3150d692895b15f5c58c190aff1adacfa",
+    "url": "https://dl.winehq.org/wine/source/11.0/wine-11.0.tar.xz",
+    "sha256": "c07a6857933c1fc60dff5448d79f39c92481c1e9db5aa628db9d0358446e0701",
+    "license": "LGPL-2.1-or-later",
+    "signature": "wine-11.0.tar.xz.sign",
+    "fingerprint": "DA23579A74D4AD9AF9D3F945CEFAC8EAAF17519D",
+    "purpose": "Перший кандидат для перевірки WoW64 та OpenGL",
+    "build_flags": [
+      "--enable-archs=i386,x86_64",
+      "--without-x",
+      "--with-freetype",
+      "--with-gnutls"
+    ],
+    "archive": "sources/wine-11.0.tar.xz"
+  },
+  "freetype": {
+    "tag": "VER-2-14-3",
+    "version": "2.14.3",
+    "url": "https://downloads.sourceforge.net/project/freetype/freetype2/2.14.3/freetype-2.14.3.tar.xz",
+    "sha256": "36bc4f1cc413335368ee656c42afca65c5a3987e8768cc28cf11ba775e785a5f",
+    "license": "FTL",
+    "signature": "freetype-2.14.3.tar.xz.sig",
+    "fingerprint": "E30674707856409FF1948010BE6C3AAC63AD8E3F",
+    "purpose": "Шрифти й розміри діалогів у Wine x86_64",
+    "build_flags": [
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_OSX_ARCHITECTURES=x86_64",
+      "-DBUILD_SHARED_LIBS=ON",
+      "-DFT_DISABLE_ZLIB=ON",
+      "-DFT_DISABLE_BZIP2=ON",
+      "-DFT_DISABLE_PNG=ON",
+      "-DFT_DISABLE_HARFBUZZ=ON",
+      "-DFT_DISABLE_BROTLI=ON"
+    ],
+    "archive": "sources/freetype/freetype-2.14.3.tar.xz",
+    "signature_sha256": "9bc9f852c4ec9d037a6e92c022e0b020a00dfd9644c644c12c6d4352792f46a3",
+    "key": "ft.gpg",
+    "key_sha256": "9f41d12b8ac832d822e243e9370f2bbe96cb161a05c522f68af74085e3286c8b",
+    "reference_library_sha256": "8e18e3da097952b43daf577149a05fc43b2afead2cdb609c707b3e07b280a107"
+  },
+  "tls": {
+    "purpose": "Перевірка підписів ECDSA та підтримка Schannel у Wine x86_64",
+    "packages": [
+      {
+        "name": "gmp",
+        "version": "6.3.0",
+        "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+        "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+        "signature": "gmp-6.3.0.tar.xz.sig",
+        "fingerprint": "343C2FF0FBEE5EC2EDBEF399F3599FF828C67298",
+        "library_license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+        "build_flags": [
+          "--disable-static",
+          "--enable-shared",
+          "--disable-assembly"
+        ],
+        "archive": "sources/gmp/gmp-6.3.0.tar.xz",
+        "signature_sha256": "94def8c1a731854de684689126046ec93589147abd4cd0025f12d741d323aa82",
+        "key": "gnu.gpg",
+        "key_sha256": "f8ab09762fdb1754d9215bab750ee568f6695387925dee8a324159262fb877de"
+      },
+      {
+        "name": "nettle",
+        "version": "4.0",
+        "url": "https://ftp.gnu.org/gnu/nettle/nettle-4.0.tar.gz",
+        "sha256": "3addbc00da01846b232fb3bc453538ea5468da43033f21bb345cb1e9073f5094",
+        "signature": "nettle-4.0.tar.gz.sig",
+        "fingerprint": "343C2FF0FBEE5EC2EDBEF399F3599FF828C67298",
+        "library_license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+        "build_flags": [
+          "--disable-static",
+          "--enable-shared",
+          "--disable-documentation",
+          "--disable-openssl"
+        ],
+        "archive": "sources/nettle/nettle-4.0.tar.gz",
+        "signature_sha256": "b617851da180b7a7ee8cdb34e4a9269eaa9ba3c3cfc69a64d0cbcfd0ae42a4d5",
+        "key": "gnu.gpg",
+        "key_sha256": "f8ab09762fdb1754d9215bab750ee568f6695387925dee8a324159262fb877de"
+      },
+      {
+        "name": "libtasn1",
+        "version": "4.21.0",
+        "url": "https://ftp.gnu.org/gnu/libtasn1/libtasn1-4.21.0.tar.gz",
+        "sha256": "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87",
+        "signature": "libtasn1-4.21.0.tar.gz.sig",
+        "fingerprint": "A3CC9C870B9D310ABAD4CF2F51722B08FE4745A2",
+        "library_license": "LGPL-2.1-or-later",
+        "build_flags": [
+          "--disable-static",
+          "--enable-shared",
+          "--disable-doc"
+        ],
+        "archive": "sources/libtasn1/libtasn1-4.21.0.tar.gz",
+        "signature_sha256": "a81037649b953c9ecb2e8f8fa24cb5c79456fd9af31499d6b753fa6569656807",
+        "key": "asn.gpg",
+        "key_sha256": "ebe416b611fe93f9744e3a43de6668cd6b9ef74d924c4c40ae0eb1e727ebce0d"
+      },
+      {
+        "name": "gnutls",
+        "version": "3.8.14",
+        "url": "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz",
+        "sha256": "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a",
+        "signature": "gnutls-3.8.14.tar.xz.sig",
+        "fingerprint": "A6AB53A01D237A94F9EEC4D0412748A40AFCC2FB",
+        "library_license": "LGPL-2.1-or-later",
+        "build_flags": [
+          "--disable-static",
+          "--enable-shared",
+          "--disable-doc",
+          "--disable-tools",
+          "--disable-cxx",
+          "--disable-tests",
+          "--disable-libdane",
+          "--disable-nls",
+          "--without-p11-kit",
+          "--without-tpm",
+          "--without-tpm2",
+          "--without-idn",
+          "--without-brotli",
+          "--without-zstd",
+          "--without-zlib",
+          "--with-included-unistring",
+          "--with-default-trust-store-file=/etc/ssl/cert.pem"
+        ],
+        "archive": "sources/gnutls/gnutls-3.8.14.tar.xz",
+        "signature_sha256": "e4222359b690313eb9b5a1ad325c0c501a99d5036acaa956f639c9c93f092260",
+        "key": "tls.gpg",
+        "key_sha256": "e0bd95d8c3408f2972f6949b7a7a7b0c22d57313124bf643b169a8e951a5d373"
+      }
+    ],
+    "reference_library_sha256": {
+      "libgnutls.30.dylib": "7c07d4971bacadde6f79a1fab5f34cb78e4d28fee9aa344e35683e6a120c8680",
+      "libhogweed.7.dylib": "6a22f735a0bf4fb8612f9709e4564cb6715f0e94262e7692ae08ed103f6e9ca4",
+      "libnettle.9.dylib": "41ccadd47f637f7dce13e8db3c146436f78e1ce1c27cd660a04443974c28ac30",
+      "libtasn1.6.dylib": "fc19ebfb0cf41a7ebd41d100c2a9e761f9b2800e56f9e99e9fcb2d2cc1687244",
+      "libgmp.10.dylib": "fbf0c947139786da6dc394a0add18d8383352b3c6060dfe940ecb110f7da9314"
+    }
+  },
+  "steam_installer": {
+    "url": "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe",
+    "source": "https://store.steampowered.com/about/",
+    "sha256": "7d3654531c32d941b8cae81c4137fc542172bfa9635f169cb392f245a0a12bcb",
+    "signature": "Authenticode SHA256",
+    "signer": "Valve Corp.",
+    "timestamp": "2024-05-20T21:59:32Z",
+    "license": "Steam Subscriber Agreement",
+    "purpose": "Офіційний Windows Steam для локального встановлення"
+  },
+  "verification_tool": {
+    "name": "osslsigncode",
+    "tag": "2.16",
+    "url": "https://ghcr.io/v2/homebrew/core/osslsigncode/blobs/sha256:2d9d1bcd279a494195c38dce1c3c2585cb8239f5da38a49cb2aa2fc35569e788",
+    "sha256": "2d9d1bcd279a494195c38dce1c3c2585cb8239f5da38a49cb2aa2fc35569e788",
+    "license": "GPL-3.0-or-later",
+    "purpose": "Перевірка підпису SteamSetup.exe через OpenSSL 4.1.0"
+  },
+  "homebrew": {
+    "platform": "arm64_golden_gate",
+    "status": "owner_approved",
+    "verification": "SHA-256 архівів звірено із записами SBOM встановлених пакетів. Окремі підписи bottle не перевірялися.",
+    "build_flags": null,
+    "packages": [
+      {
+        "name": "bison",
+        "version": "3.8.2",
+        "revision": 0,
+        "license": "GPL-3.0-or-later",
+        "bottle": {
+          "cellar": ":any_skip_relocation",
+          "url": "https://ghcr.io/v2/homebrew/core/bison/blobs/sha256:d440fd1def53a20d74d10e806083b88a632abad5465e17383206a2da9f6daaf5",
+          "sha256": "d440fd1def53a20d74d10e806083b88a632abad5465e17383206a2da9f6daaf5"
+        },
+        "dependencies": [],
+        "formula": "Formula/b/bison.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Генератор синтаксичних аналізаторів Wine"
+      },
+      {
+        "name": "mingw-w64",
+        "version": "14.0.0",
+        "revision": 3,
+        "license": "ZPL-2.1 AND (GPL-2.0-or-later AND GPL-3.0-or-later AND LGPL-2.0-or-later AND LGPL-3.0-only) AND (GPL-3.0-or-later WITH GCC-exception-3.1)",
+        "bottle": {
+          "cellar": "/opt/homebrew/Cellar",
+          "url": "https://ghcr.io/v2/homebrew/core/mingw-w64/blobs/sha256:de39e7069ae35357ab142a1b004c2e4060100ab50d25d9ed500f0ab24b87ee8f",
+          "sha256": "de39e7069ae35357ab142a1b004c2e4060100ab50d25d9ed500f0ab24b87ee8f"
+        },
+        "dependencies": [
+          "gmp",
+          "isl",
+          "libmpc",
+          "mpfr",
+          "zstd"
+        ],
+        "formula": "Formula/m/mingw-w64.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Збірка PE для i386 та x86_64"
+      },
+      {
+        "name": "gmp",
+        "version": "6.3.0",
+        "revision": 0,
+        "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
+        "bottle": {
+          "url": "https://ghcr.io/v2/homebrew/core/gmp/blobs/sha256:db8075f389ca0a9f9aba54762c93760db66ef92ee989f4a32b5e13b4b987339c",
+          "sha256": "db8075f389ca0a9f9aba54762c93760db66ef92ee989f4a32b5e13b4b987339c"
+        },
+        "dependencies": [],
+        "formula": "Formula/g/gmp.rb",
+        "purpose": "Залежність для mingw-w64, isl, libmpc, mpfr",
+        "tag": "6.3.0",
+        "platform": "arm64_tahoe"
+      },
+      {
+        "name": "isl",
+        "version": "0.28",
+        "revision": 0,
+        "license": "MIT",
+        "bottle": {
+          "cellar": ":any",
+          "url": "https://ghcr.io/v2/homebrew/core/isl/blobs/sha256:35c8c6f314483e70651cd9d5192defb067a95a334659e357cfdf02d3d2077d58",
+          "sha256": "35c8c6f314483e70651cd9d5192defb067a95a334659e357cfdf02d3d2077d58"
+        },
+        "dependencies": [
+          "gmp"
+        ],
+        "formula": "Formula/i/isl.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Залежність для mingw-w64"
+      },
+      {
+        "name": "libmpc",
+        "version": "1.4.1",
+        "revision": 0,
+        "license": "LGPL-3.0-or-later",
+        "bottle": {
+          "cellar": ":any",
+          "url": "https://ghcr.io/v2/homebrew/core/libmpc/blobs/sha256:49301161f91eb2cea57695a69c8060d6a6c41fa97e98643bf3ef6507f97a5bbd",
+          "sha256": "49301161f91eb2cea57695a69c8060d6a6c41fa97e98643bf3ef6507f97a5bbd"
+        },
+        "dependencies": [
+          "gmp",
+          "mpfr"
+        ],
+        "formula": "Formula/lib/libmpc.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Залежність для mingw-w64"
+      },
+      {
+        "name": "mpfr",
+        "version": "4.2.2",
+        "revision": 0,
+        "license": "LGPL-3.0-or-later",
+        "bottle": {
+          "cellar": ":any",
+          "url": "https://ghcr.io/v2/homebrew/core/mpfr/blobs/sha256:9275968023b1def4b1e0ff2a19e86f053a01bf383570945c9d36218c4c17493a",
+          "sha256": "9275968023b1def4b1e0ff2a19e86f053a01bf383570945c9d36218c4c17493a"
+        },
+        "dependencies": [
+          "gmp"
+        ],
+        "formula": "Formula/m/mpfr.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Залежність для mingw-w64, libmpc"
+      },
+      {
+        "name": "zstd",
+        "version": "1.6.0",
+        "revision": 0,
+        "license": "(BSD-3-Clause OR GPL-2.0-only) AND BSD-2-Clause AND MIT",
+        "bottle": {
+          "cellar": ":any",
+          "url": "https://ghcr.io/v2/homebrew/core/zstd/blobs/sha256:78df508100eba34ed911f4e3ced121d5d001f1a340ae800f38f2325df56bfe2a",
+          "sha256": "78df508100eba34ed911f4e3ced121d5d001f1a340ae800f38f2325df56bfe2a"
+        },
+        "dependencies": [
+          "lz4",
+          "xz"
+        ],
+        "formula": "Formula/z/zstd.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Залежність для mingw-w64"
+      },
+      {
+        "name": "lz4",
+        "version": "1.11.1",
+        "revision": 0,
+        "license": "BSD-2-Clause",
+        "bottle": {
+          "cellar": ":any",
+          "url": "https://ghcr.io/v2/homebrew/core/lz4/blobs/sha256:b2422bda202e4a59007a9189493902ac7a75423640081da43de9281a89770d5c",
+          "sha256": "b2422bda202e4a59007a9189493902ac7a75423640081da43de9281a89770d5c"
+        },
+        "dependencies": [],
+        "formula": "Formula/l/lz4.rb",
+        "commit": "03b3fd7646a39cb7644d951e2bd274c4fb62b1d4",
+        "purpose": "Залежність для zstd"
+      },
+      {
+        "name": "xz",
+        "version": "5.8.4",
+        "revision": 0,
+        "license": "0BSD AND GPL-2.0-or-later",
+        "bottle": {
+          "url": "https://ghcr.io/v2/homebrew/core/xz/blobs/sha256:b2b5d6523153be05c20bcc51cd358ea3dd1f4bf893748fdedb779ab508ea63ce",
+          "sha256": "b2b5d6523153be05c20bcc51cd358ea3dd1f4bf893748fdedb779ab508ea63ce"
+        },
+        "dependencies": [],
+        "formula": "Formula/x/xz.rb",
+        "purpose": "Залежність для zstd",
+        "tag": "5.8.4"
+      }
+    ]
+  }
+}

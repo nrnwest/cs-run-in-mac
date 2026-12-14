@@ -2,6 +2,8 @@
 
 Відкриває Windows Steam подвійним кліком без вікна Terminal. Після запуску виберіть гру в бібліотеці. Застосунок можна перетягнути з домашньої папки Applications у Dock.
 
+Для нової інсталяції скористайтеся [загальною інструкцією](../README.md). Нижче описано окреме встановлення ярлика до готової збірки.
+
 ## Перед встановленням
 
 Потрібні macOS, інструменти розробника Apple зі Swift і готовий Wine із встановленим Windows Steam. Перевірено на Apple Silicon із Rosetta та збіркою Wine 11.0 цього проєкту. Для цієї конфігурації важливе виправлення Steam WebHelper. Сумісність інших збірок Wine не перевірено.
@@ -16,7 +18,7 @@
 sh scripts/install-steam-app.sh "$HOME/wine-work/my-build/build/wine" "$HOME/wine-work/my-prefix"
 ```
 
-Для стандартних шляхів проєкту `~/wine-work/wine-dev-11-r2/build/wine` і `~/wine-work/steam-dev-11` достатньо однієї команди.
+Для попередніх шляхів розробника `~/wine-work/wine-dev-11-r2/build/wine` і `~/wine-work/steam-dev-11` достатньо однієї команди.
 
 ```sh
 sh scripts/install-steam-app.sh

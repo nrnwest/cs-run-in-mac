@@ -1,0 +1,49 @@
+From 623d6520280bd9778ed7aa8ba04b3f7c42912b69 Mon Sep 17 00:00:00 2001
+From: CS Mac <cs-mac@localhost>
+Date: Mon, 14 Dec 2026 09:39:23 +0100
+Subject: [PATCH] =?UTF-8?q?kernelbase:=20=D0=A3=D0=B2=D1=96=D0=BC=D0=BA?=
+ =?UTF-8?q?=D0=BD=D1=83=D1=82=D0=B8=20=D0=B3=D1=80=D0=B0=D1=84=D1=96=D0=BA?=
+ =?UTF-8?q?=D1=83=20=D0=B2=20=D0=BE=D1=81=D0=BD=D0=BE=D0=B2=D0=BD=D0=BE?=
+ =?UTF-8?q?=D0=BC=D1=83=20=D0=BF=D1=80=D0=BE=D1=86=D0=B5=D1=81=D1=96=20Ste?=
+ =?UTF-8?q?am=20WebHelper=20=D0=B7=D0=B0=20=D0=B7=D0=B0=D0=BF=D0=B8=D1=82?=
+ =?UTF-8?q?=D0=BE=D0=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/kernelbase/process.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/dlls/kernelbase/process.c b/dlls/kernelbase/process.c
+index 3656e40280d80d86a5684df45eb4e4ddf78df6d4..25cc913e1d3e7f9c22a901aa5ae7ce165b328a29 100644
+--- a/dlls/kernelbase/process.c
++++ b/dlls/kernelbase/process.c
+@@ -1308,6 +1308,27 @@ void init_startup_info( RTL_USER_PROCESS_PARAMETERS *params )
+ {
+     ANSI_STRING ansi;
+ 
++    const WCHAR *image = params->ImagePathName.Buffer;
++    const WCHAR *name = wcsrchr( image, '\\' );
++
++    if (name && !wcsicmp( name + 1, L"steamwebhelper.exe" ) &&
++        !wcsstr( params->CommandLine.Buffer, L"--type=" ) &&
++        !wcsstr( params->CommandLine.Buffer, L"--in-process-gpu" ))
++    {
++        static const WCHAR option[] = L" --in-process-gpu";
++        WCHAR enabled[2], *extended;
++        size_t size = params->CommandLine.Length;
++
++        if (GetEnvironmentVariableW( L"WINE_CS_STEAM_GPU", enabled, ARRAY_SIZE(enabled) ) == 1 &&
++            enabled[0] == '1' && size + sizeof(option) <= 65534 &&
++            (extended = HeapAlloc( GetProcessHeap(), 0, size + sizeof(option) )))
++        {
++            memcpy( extended, params->CommandLine.Buffer, size );
++            memcpy( extended + size / sizeof(WCHAR), option, sizeof(option) );
++            RtlInitUnicodeString( &params->CommandLine, extended );
++        }
++    }
++
+     command_lineW = params->CommandLine.Buffer;
+     if (!RtlUnicodeStringToAnsiString( &ansi, &params->CommandLine, TRUE )) command_lineA = ansi.Buffer;
+ }
