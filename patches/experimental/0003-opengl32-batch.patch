@@ -1,0 +1,278 @@
+Subject: [PATCH] opengl32: Групувати команди між glBegin і glEnd для hl.exe за запитом
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+new file mode 100644
+index 0000000..d3cd4b8
+--- /dev/null
++++ b/dlls/opengl32/cs_batch.h
+@@ -0,0 +1,16 @@
++#ifndef CS_BATCH_H
++#define CS_BATCH_H
++
++struct cs_command
++{
++    UINT code;
++    UINT data[5];
++};
++
++struct cs_batch
++{
++    UINT count;
++    struct cs_command commands[128];
++};
++
++#endif
+diff --git a/dlls/opengl32/make_opengl b/dlls/opengl32/make_opengl
+index e44e729..4732199 100755
+--- a/dlls/opengl32/make_opengl
++++ b/dlls/opengl32/make_opengl
+@@ -1350,6 +1350,7 @@ foreach (sort keys %ext_functions)
+     next if defined $manual_win_functions{$_};
+     printf OUT "    unix_%s,\n", $_;
+ }
++print OUT "    unix_cs_batch,\n";
+ print OUT "    funcs_count\n";
+ print OUT "};\n\n";
+ 
+@@ -1546,6 +1547,7 @@ foreach (sort keys %ext_functions)
+     next if defined $manual_win_functions{$_};
+     printf OUT "    ext_%s,\n", $_;
+ }
++print OUT "    cs_submit,\n";
+ print OUT "};\n\n";
+ print OUT "C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);\n\n";
+ 
+@@ -1593,6 +1595,7 @@ foreach (sort keys %ext_functions)
+     next if defined $manual_win_functions{$_};
+     printf OUT "    wow64_ext_%s,\n", $_;
+ }
++print OUT "    cs_submit,\n";
+ print OUT "};\n\n";
+ print OUT "C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);\n\n";
+ 
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index f40b6a2..08cb87f 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -28,6 +28,12 @@
+ #include "winternl.h"
+ #include "wingdi.h"
+ 
++#ifdef __i386__
++extern NTSTATUS cs_dispatch( unsigned int code, void *args );
++#undef UNIX_CALL
++#define UNIX_CALL(func, params) cs_dispatch( unix_ ## func, params )
++#endif
++
+ extern const void *extension_procs[];
+ 
+ extern int WINAPI wglDescribePixelFormat( HDC hdc, int ipfd, UINT cjpfd, PIXELFORMATDESCRIPTOR *ppfd );
+diff --git a/dlls/opengl32/unix_private.h b/dlls/opengl32/unix_private.h
+index ffae783..b038574 100644
+--- a/dlls/opengl32/unix_private.h
++++ b/dlls/opengl32/unix_private.h
+@@ -43,6 +43,7 @@ struct registry_entry
+ 
+ extern const struct registry_entry extension_registry[];
+ extern const int extension_registry_size;
++extern NTSTATUS cs_submit( void *args );
+ 
+ extern struct opengl_funcs null_opengl_funcs;
+ 
+diff --git a/dlls/opengl32/unix_thunks.c b/dlls/opengl32/unix_thunks.c
+index cac9ef8..d4a5885 100644
+--- a/dlls/opengl32/unix_thunks.c
++++ b/dlls/opengl32/unix_thunks.c
+@@ -33611,6 +33611,7 @@ const unixlib_entry_t __wine_unix_call_funcs[] =
+     ext_wglSetPbufferAttribARB,
+     ext_wglSetPixelFormatWINE,
+     ext_wglSwapIntervalEXT,
++    cs_submit,
+ };
+ 
+ C_ASSERT(ARRAYSIZE(__wine_unix_call_funcs) == funcs_count);
+@@ -89966,6 +89967,7 @@ const unixlib_entry_t __wine_unix_call_wow64_funcs[] =
+     wow64_ext_wglSetPbufferAttribARB,
+     wow64_ext_wglSetPixelFormatWINE,
+     wow64_ext_wglSwapIntervalEXT,
++    cs_submit,
+ };
+ 
+ C_ASSERT(ARRAYSIZE(__wine_unix_call_wow64_funcs) == funcs_count);
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index ee899b1..0dddaf4 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -39,6 +39,7 @@
+ 
+ #include "unixlib.h"
+ #include "unix_private.h"
++#include "cs_batch.h"
+ 
+ #include "wine/debug.h"
+ #include "wine/rbtree.h"
+@@ -3000,3 +3001,41 @@ NTSTATUS wow64_get_pixel_formats( void *args )
+ }
+ 
+ #endif
++
++NTSTATUS cs_submit( void *args )
++{
++#ifdef _WIN64
++    struct cs_batch *batch = args;
++    UINT i, count = batch->count;
++    NTSTATUS status;
++
++    if (count > ARRAY_SIZE(batch->commands)) return STATUS_INVALID_PARAMETER;
++    for (i = 0; i < count; ++i)
++    {
++        struct cs_command *cmd = &batch->commands[i];
++        UINT code = cmd->code;
++        switch (code)
++        {
++        case unix_glBegin:
++        case unix_glEnd:
++        case unix_glColor4ub:
++        case unix_glColor4f:
++        case unix_glColor3f:
++        case unix_glVertex2f:
++        case unix_glVertex3f:
++        case unix_glTexCoord2f:
++        case unix_glNormal3f:
++        case unix_glMultiTexCoord2f:
++        case unix_glMultiTexCoord2fARB:
++            status = __wine_unix_call_wow64_funcs[code]( cmd->data );
++            if (status) return status;
++            break;
++        default:
++            return STATUS_INVALID_PARAMETER;
++        }
++    }
++    return STATUS_SUCCESS;
++#else
++    return STATUS_NOT_IMPLEMENTED;
++#endif
++}
+diff --git a/dlls/opengl32/unixlib.h b/dlls/opengl32/unixlib.h
+index 2791b00..79be7dd 100644
+--- a/dlls/opengl32/unixlib.h
++++ b/dlls/opengl32/unixlib.h
+@@ -28954,6 +28954,7 @@ enum unix_funcs
+     unix_wglSetPbufferAttribARB,
+     unix_wglSetPixelFormatWINE,
+     unix_wglSwapIntervalEXT,
++    unix_cs_batch,
+     funcs_count
+ };
+ 
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index e18c5ee..430f253 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -34,6 +34,7 @@
+ 
+ #include "unixlib.h"
+ #include "private.h"
++#include "cs_batch.h"
+ 
+ #include "wine/glu.h"
+ #include "wine/debug.h"
+@@ -1708,6 +1709,71 @@ static NTSTATUS WINAPI call_gl_debug_message_callback( void *args, ULONG size )
+     return STATUS_SUCCESS;
+ }
+ 
++#ifdef __i386__
++static BOOL cs_enabled;
++
++NTSTATUS cs_dispatch( unsigned int code, void *args )
++{
++    struct cs_batch *batch;
++    struct cs_command *cmd;
++    NTSTATUS status;
++    UINT count;
++
++    if (!cs_enabled) return WINE_UNIX_CALL( code, args );
++    batch = NtCurrentTeb()->glReserved1[6];
++    if (!batch && code == unix_glBegin)
++        NtCurrentTeb()->glReserved1[6] = batch = calloc( 1, sizeof(*batch) );
++    if (!batch || (!batch->count && code != unix_glBegin))
++        return WINE_UNIX_CALL( code, args );
++
++    cmd = &batch->commands[batch->count];
++    cmd->code = code;
++    switch (code)
++    {
++    case unix_glBegin:
++    case unix_glColor4ub:
++        count = 2;
++        break;
++    case unix_glVertex2f:
++    case unix_glTexCoord2f:
++        count = 3;
++        break;
++    case unix_glVertex3f:
++    case unix_glNormal3f:
++    case unix_glColor3f:
++    case unix_glMultiTexCoord2f:
++    case unix_glMultiTexCoord2fARB:
++        count = 4;
++        break;
++    case unix_glColor4f:
++        count = 5;
++        break;
++    case unix_glVertex3fv:
++    case unix_glTexCoord2fv:
++        cmd->code = code == unix_glVertex3fv ? unix_glVertex3f : unix_glTexCoord2f;
++        memcpy( cmd->data, args, sizeof(UINT) );
++        memcpy( cmd->data + 1, code == unix_glVertex3fv ? ((struct glVertex3fv_params *)args)->v
++                                                       : ((struct glTexCoord2fv_params *)args)->v,
++                (code == unix_glVertex3fv ? 3 : 2) * sizeof(GLfloat) );
++        count = 0;
++        break;
++    case unix_glEnd:
++        count = 1;
++        break;
++    default:
++        status = WINE_UNIX_CALL( unix_cs_batch, batch );
++        batch->count = 0;
++        if (status) return status;
++        return WINE_UNIX_CALL( code, args );
++    }
++    memcpy( cmd->data, args, count * sizeof(UINT) );
++    if (++batch->count < ARRAY_SIZE(batch->commands) && code != unix_glEnd) return STATUS_SUCCESS;
++    status = WINE_UNIX_CALL( unix_cs_batch, batch );
++    batch->count = 0;
++    return status;
++}
++#endif
++
+ /***********************************************************************
+  *           OpenGL initialisation routine
+  */
+@@ -1722,6 +1788,16 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+     switch(reason)
+     {
+     case DLL_PROCESS_ATTACH:
++#ifdef __i386__
++        {
++            WCHAR path[MAX_PATH], *name;
++            DWORD len = GetModuleFileNameW( NULL, path, ARRAY_SIZE(path) );
++            char value[2];
++            name = len && len < ARRAY_SIZE(path) ? wcsrchr( path, '\\' ) : NULL;
++            cs_enabled = name && !wcsicmp( name + 1, L"hl.exe" ) &&
++                         GetEnvironmentVariableA( "WINE_CS_GL_BATCH", value, sizeof(value) ) == 1 && value[0] == '1';
++        }
++#endif
+         if ((status = __wine_init_unix_call()) ||
+             (status = UNIX_CALL( process_attach, &params )))
+         {
+@@ -1746,6 +1822,9 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+ #endif
+         /* fallthrough */
+     case DLL_THREAD_DETACH:
++#ifdef __i386__
++        free( NtCurrentTeb()->glReserved1[6] );
++#endif
+         free( NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_FORMATS_PTR] );
+         return TRUE;
+     }

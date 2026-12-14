@@ -49,6 +49,15 @@ You need an Apple Silicon Mac, a Steam account that owns Counter-Strike 1.6, and
 
 For future sessions, open the shortcut or run `sh scripts/cs16.sh` from the repository to launch the installed game directly. You only need to build Wine once. Keep `~/.cs-run-in-mac` in place because Wine uses absolute library paths. The installer stops if the app or desktop shortcut already exists.
 
+## Manage Wine processes
+
+Run these commands from the repository root without sudo. They cover **all Wine sessions for your macOS user**, including other Wine apps. For a normal exit from CS Mac alone, choose Quit in the Dock.
+
+- `make status` lists matching Wine, Windows Steam, CS 1.6 and CS Mac processes.
+- `make stop` sends SIGTERM to those processes. Check again with `make status`.
+- `make kill` sends SIGKILL. Use it only if processes are stuck. Unsaved progress may be lost.
+- `make help` lists the commands.
+
 ## Why build from source?
 
 We designed this project so you can **check exactly what goes into your Wine build** and look for unwanted additions yourself. The repository includes the [original source archives](sources/) for Wine, FreeType, GMP, Nettle, libtasn1, and GnuTLS. You can inspect [both Wine patches](patches/wine/), the [installer](scripts/install.py), [build commands](scripts/wine.py), and [launcher](scripts/steam-app.swift) before running them. No prebuilt Wine package, Steam client, game, or login data is bundled.
@@ -122,6 +131,15 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 7. Двічі клацніть **Steam Wine.app** на робочому столі, увійдіть у Steam і встановіть **Counter-Strike** з бібліотеки. Натисніть **Грати**. Роздільну здатність виберіть у грі. На тестовому Mac добре працювало 1920 × 1080.
 
 Надалі відкривайте ярлик або запускайте встановлену гру командою `sh scripts/cs16.sh` з кореня репозиторію. Wine достатньо зібрати один раз. Залиште `~/.cs-run-in-mac` на місці, бо Wine використовує абсолютні шляхи до бібліотек. Якщо застосунок або ярлик уже існує, інсталятор зупиниться.
+
+## Керування процесами Wine
+
+Виконуйте команди з кореня репозиторію без sudo. Вони охоплюють **усі сеанси Wine поточного користувача macOS**, зокрема інші програми Wine. Щоб штатно закрити лише CS Mac і його сеанс, виберіть «Завершити» в Dock.
+
+- `make status` показує знайдені процеси Wine, Windows Steam, CS 1.6 і CS Mac.
+- `make stop` надсилає цим процесам SIGTERM. Перевірте результат через `make status`.
+- `make kill` надсилає SIGKILL. Використовуйте лише для завислих процесів. Незбережений прогрес можна втратити.
+- `make help` показує список команд.
 
 ## Навіщо збирати з вихідного коду?
 
