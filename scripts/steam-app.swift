@@ -1,0 +1,58 @@
+import AppKit
+
+func fail(_ message: String) -> Never {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.activate(ignoringOtherApps: true)
+    let alert = NSAlert()
+    alert.messageText = "Не вдалося запустити Steam Wine"
+    alert.informativeText = message
+    alert.runModal()
+    exit(1)
+}
+
+let environment = ProcessInfo.processInfo.environment
+guard getuid() != 0, geteuid() == getuid(), environment["SUDO_USER"] == nil,
+      let home = environment["HOME"], home.hasPrefix("/") else {
+    fail("Відкрийте програму у своєму обліковому записі без sudo.")
+}
+let root = URL(fileURLWithPath: home).appendingPathComponent("wine-work")
+func location(_ key: String, _ fallback: String) -> URL {
+    if let path = Bundle.main.object(forInfoDictionaryKey: key) as? String {
+        return URL(fileURLWithPath: path)
+    }
+    return root.appendingPathComponent(fallback)
+}
+let prefix = location("SteamWinePrefix", "steam-dev-11")
+let wine = location("SteamWineExecutable", "wine-dev-11-r2/build/wine")
+let steam = prefix.appendingPathComponent("drive_c/Program Files (x86)/Steam/steam.exe")
+guard FileManager.default.isExecutableFile(atPath: wine.path) else {
+    fail("Перевірте наявність збірки Wine у \(wine.path)")
+}
+guard FileManager.default.isReadableFile(atPath: steam.path) else {
+    fail("Не знайдено Windows Steam у \(steam.path)")
+}
+
+let process = Process()
+process.executableURL = wine
+process.currentDirectoryURL = steam.deletingLastPathComponent()
+process.environment = environment.merging([
+    "WINE_CS_STEAM_GPU": "1",
+    "WINEDEBUG": "-all",
+    "WINEPREFIX": prefix.path,
+    "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
+]) { _, value in value }
+process.arguments = [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"]
+process.standardInput = FileHandle.nullDevice
+process.standardOutput = FileHandle.nullDevice
+process.standardError = FileHandle.nullDevice
+let finished = DispatchSemaphore(value: 0)
+process.terminationHandler = { _ in finished.signal() }
+do {
+    try process.run()
+} catch {
+    fail(error.localizedDescription)
+}
+if finished.wait(timeout: .now() + 2) == .success && process.terminationStatus != 0 {
+    fail("Wine завершився з кодом \(process.terminationStatus).")
+}
