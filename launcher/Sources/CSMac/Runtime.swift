@@ -21,6 +21,7 @@ struct RuntimeLocator {
         let manifest = resources.appendingPathComponent("runtime.json")
         let hashes = try JSONDecoder().decode([String:String].self, from: Data(contentsOf: manifest))
         guard hashes["runtime/bin/wine"] != nil, hashes["osslsigncode"] != nil,
+              hashes["steam-bridge.exe"] != nil,
               FileManager.default.isExecutableFile(atPath: binary.path),
               FileManager.default.isExecutableFile(atPath: verifier.path) else { throw issue }
         let base = resources.resolvingSymlinksInPath().path + "/"
@@ -52,11 +53,6 @@ struct CommandBuilder {
         env["WINE_CS_STEAM_GPU"] = "1"
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml,gameoverlayrenderer="
         return Command(executable: runtime.binary, args: args, env: env)
-    }
-
-    func steam(game: Bool) -> Command {
-        wine([#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"] +
-             (game ? ["-applaunch", "10"] : []))
     }
 }
 

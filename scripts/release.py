@@ -18,7 +18,7 @@ else:
     import wine
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 TITLE = 'CS-Mac-' + VERSION
 LOCK = json.loads((ROOT / 'sources.lock').read_text())
 TOOLS = {spec['archive']: (spec['license'], spec['sha256']) for spec in LOCK['release_verifier']}
@@ -158,7 +158,7 @@ def bundle(build, tools, out):
     with (contents / 'Info.plist').open('wb') as info:
         plistlib.dump(dict(CFBundleName='CS Mac', CFBundleIdentifier='local.csmac.launcher',
                             CFBundleExecutable=binary.name, CFBundlePackageType='APPL',
-                            CFBundleShortVersionString=VERSION, CFBundleVersion='1',
+                            CFBundleShortVersionString=VERSION, CFBundleVersion='2',
                             LSMinimumSystemVersion='27.2', NSHighResolutionCapable=True), info)
     run('/usr/bin/swiftc', '-O', '-parse-as-library', '-module-cache-path', out / 'modules',
         *sorted((ROOT / 'launcher/Sources/CSMac').glob('*.swift')), '-o', binary)
@@ -168,6 +168,8 @@ def bundle(build, tools, out):
     shutil.copyfile(tools / 'verifier/build/osslsigncode', verifier)
     verifier.chmod(0o755)
     native(verifier, 'arm64')
+    run('x86_64-w64-mingw32-gcc', '-Wall', '-Werror', '-municode', '-mwindows', '-O2', '-s',
+        '-Wl,--no-insert-timestamp', ROOT / 'launcher/bridge/steam.c', '-o', resources / 'steam-bridge.exe')
     write(resources / 'steam.json', LOCK['steam_installer'])
     write(resources / 'runtime.json', hashes(resources))
     shutil.copytree(ROOT / 'licenses', resources / 'licenses')

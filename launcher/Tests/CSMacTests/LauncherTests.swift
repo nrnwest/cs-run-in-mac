@@ -25,6 +25,10 @@ final class LauncherTests: XCTestCase {
         let digest = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         try JSONEncoder().encode(["runtime/bin/wine": digest, "osslsigncode": digest]).write(to: manifest)
         try fm.copyItem(at: locator.binary, to: root.appendingPathComponent("osslsigncode"))
+        XCTAssertThrowsError(try locator.check())
+        try fm.copyItem(at: locator.binary, to: root.appendingPathComponent("steam-bridge.exe"))
+        try JSONEncoder().encode(["runtime/bin/wine": digest, "osslsigncode": digest,
+                                  "steam-bridge.exe": digest]).write(to: manifest)
         XCTAssertNoThrow(try locator.check())
         try Data("tampered".utf8).write(to: locator.binary)
         XCTAssertThrowsError(try locator.check())
@@ -33,13 +37,13 @@ final class LauncherTests: XCTestCase {
 extension LauncherTests {
     func testCommands() {
         let builder = CommandBuilder(runtime: RuntimeLocator(resources: root), prefix: root)
-        let command = builder.steam(game: true)
+        let command = builder.wine([#"C:\bridge.exe"#, "open"])
         XCTAssertEqual(command.executable, root.appendingPathComponent("runtime/bin/wine"))
-        XCTAssertEqual(command.args, [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu", "-applaunch", "10"])
+        XCTAssertEqual(command.args, [#"C:\bridge.exe"#, "open"])
         XCTAssertEqual(command.env["WINEPREFIX"], root.path)
         XCTAssertEqual(command.env["WINE_CS_STEAM_GPU"], "1")
         XCTAssertNil(command.env["SSH_AUTH_SOCK"])
-        XCTAssertEqual(builder.steam(game: false).args.count, 2)
+        XCTAssertFalse(command.args.contains("-applaunch"))
     }
 }
 extension LauncherTests {
@@ -60,53 +64,50 @@ extension LauncherTests {
     }
 }
 extension LauncherTests {
-    @MainActor func testSteamService() async {
+    @MainActor func testSteamService() async throws {
         var calls = 0
         var installed = false
-        let model = LauncherModel(installed: { installed }, check: {}, perform: { action, _ in
+        let model = LauncherModel(installed: { installed }, check: {}, prepare: { _ in
             calls += 1
             if calls == 1 { throw Failure("failed") }
-            installed = true
+        }, handoff: { installing in
+            if installing { installed = true }
         })
-        XCTAssertEqual(model.state, .notInstalled)
-        await model.start(.install, approved: false)
         XCTAssertEqual(calls, 0)
-        await model.start(.install, approved: true)
-        XCTAssertEqual(model.state, .error("failed"))
-        await model.start(.install, approved: true)
-        XCTAssertEqual(model.state, .ready)
-        await model.start(.install, approved: true)
+        do { try await model.start {}; XCTFail() } catch { XCTAssertEqual(error.localizedDescription,"failed") }
+        XCTAssertFalse(model.busy)
+        try await model.start {}
+        XCTAssertTrue(installed)
+        try await model.start {}
         XCTAssertEqual(calls, 2)
     }
 
     @MainActor func testMissingWine() async {
         let model = LauncherModel(installed: { false }, check: { throw Failure("Wine") },
-                                  perform: { _, _ in XCTFail() })
-        await model.start(.install, approved: true)
-        XCTAssertEqual(model.state, .error("Wine"))
-    }
-}
-extension LauncherTests {
-    @MainActor func testGameRequiresSteam() async {
-        let model = LauncherModel(installed: { false }, check: { XCTFail() },
-                                  perform: { _, _ in XCTFail() })
-        await model.start(.game)
-        XCTAssertEqual(model.state, .notInstalled)
-        XCTAssertFalse(model.status.isEmpty)
+            prepare: { _ in XCTFail() }, handoff: { _ in XCTFail() })
+        do { try await model.start {}; XCTFail() } catch { XCTAssertEqual(error.localizedDescription,"Wine") }
+        XCTAssertFalse(model.busy)
     }
 
-    @MainActor func testDoubleClick() async {
+    @MainActor func testNoGameOrClientBeforeSetup() async {
+        let model = LauncherModel(installed: { false }, check: {}, prepare: { _ in throw CancellationError() },
+                                  handoff: { _ in XCTFail() })
+        do { try await model.start {}; XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertFalse(model.busy)
+    }
+
+    @MainActor func testDoubleClick() async throws {
         var calls = 0
-        let model = LauncherModel(installed: { true }, check: {}, perform: { _, _ in
+        let model = LauncherModel(installed: { true }, check: {}, prepare: { _ in XCTFail() }, handoff: { _ in
             calls += 1
             try await Task.sleep(nanoseconds: 80_000_000)
         })
-        async let first: Void = model.start(.game)
+        async let first: Void = model.start {}
         await Task.yield()
-        await model.start(.game)
-        await first
+        try await model.start {}
+        try await first
         XCTAssertEqual(calls, 1)
-        XCTAssertEqual(model.state, .ready)
+        XCTAssertFalse(model.busy)
     }
 }
 extension LauncherTests {
@@ -137,22 +138,17 @@ extension LauncherTests {
     }
 }
 extension LauncherTests {
-    @MainActor func testButtonsAndProgress() async {
-        var model: LauncherModel!
-        model = LauncherModel(installed: { false }, check: {}, perform: { _, report in
+    @MainActor func testDownloadProgressBeforeHandoff() async {
+        var amount: Double?
+        let model = LauncherModel(installed: { false }, check: {}, prepare: { report in
             report("download", 0.4)
-            XCTAssertTrue(model.busy)
-            XCTAssertFalse(model.canInstall)
-            XCTAssertFalse(model.canLaunch)
-            XCTAssertEqual(model.progress, 0.4)
             throw Failure("network")
-        })
-        XCTAssertTrue(model.canInstall)
-        XCTAssertFalse(model.canLaunch)
-        await model.start(.install, approved: true)
-        XCTAssertEqual(model.state, .error("network"))
-        XCTAssertTrue(model.canInstall)
-        XCTAssertNil(model.progress)
+        }, handoff: { _ in XCTFail() })
+        model.report = { _, value in amount = value }
+        do { try await model.start { XCTFail() }; XCTFail() }
+        catch { XCTAssertEqual(error.localizedDescription,"network") }
+        XCTAssertEqual(amount, 0.4)
+        XCTAssertFalse(model.busy)
     }
 }
 extension LauncherTests {
@@ -162,5 +158,33 @@ extension LauncherTests {
         XCTAssertTrue(half.label.contains("50%"))
         XCTAssertTrue(Download.progress(total: 9001, size: 10000).label.contains("90%"))
         XCTAssertNil(Download.progress(total: 68, size: -1).fraction)
+    }
+}
+
+extension LauncherTests {
+    @MainActor func testAutomaticHandoff() async throws {
+        for alreadyInstalled in [true, false] {
+            var installed = alreadyInstalled
+            var events = [String]()
+            let model = LauncherModel(installed: { installed }, check: { events.append("check") },
+                prepare: { _ in events.append("prepare") },
+                handoff: { installing in
+                    events.append(installing ? "setup" : "steam")
+                    installed = true
+                })
+            try await model.start { events.append("hide") }
+            XCTAssertEqual(events, alreadyInstalled ? ["check","hide","steam"] :
+                ["check","prepare","hide","setup","steam"])
+            XCTAssertFalse(model.busy)
+        }
+    }
+
+    @MainActor func testCancelledSetupDoesNotLaunchSteam() async {
+        var calls = 0
+        let model = LauncherModel(installed: { false }, check: {}, prepare: { _ in },
+            handoff: { installing in XCTAssertTrue(installing); calls += 1 })
+        do { try await model.start {}; XCTFail() } catch {}
+        XCTAssertEqual(calls, 1)
+        XCTAssertFalse(model.busy)
     }
 }

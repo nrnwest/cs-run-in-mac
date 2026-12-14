@@ -114,3 +114,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(len(lock['release_verifier']), 2)
         for spec in lock['release_verifier']:
             self.assertIn(' '.join([spec['archive'], spec['url'], spec['sha256']]), script)
+
+    def test_direct_steam(self):
+        app = (ROOT / 'launcher/Sources/CSMac/App.swift').read_text()
+        self.assertNotIn('Button(', app)
+        self.assertIn('orderOut', app)
+        self.assertIn('WineAppWillActivateNotification', app)
+        from scripts import release
+        self.assertEqual(release.VERSION, '1.0.1')
+        self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())

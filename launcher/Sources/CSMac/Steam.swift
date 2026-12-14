@@ -56,9 +56,20 @@ final class Download: NSObject, URLSessionDownloadDelegate, @unchecked Sendable 
     }
 }
 
-struct SteamService {
+final class SteamService {
     let builder: CommandBuilder
     let runner = ProcessRunner()
+    let identifier = UUID().uuidString
+    var bridge: URL { disk.appendingPathComponent(identifier + ".exe") }
+    var setup: URL { disk.appendingPathComponent(identifier + ".setup.exe") }
+    private var staged = [URL]()
+
+    init(builder: CommandBuilder) { self.builder = builder }
+
+    func cleanup() {
+        for url in staged { try? fm.removeItem(at: url) }
+        staged.removeAll()
+    }
     let fm = FileManager.default
     var prefix: URL { builder.prefix }
     var disk: URL { prefix.appendingPathComponent("drive_c") }
@@ -108,18 +119,15 @@ struct SteamService {
         }
     }
 
-    func run(_ action: Action, report: @escaping Report) async throws {
+    func validatePrefix() throws {
         let base = prefix.deletingLastPathComponent()
         try fm.createDirectory(at: base, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         for url in [base, prefix, disk] where (try? fm.destinationOfSymbolicLink(atPath: url.path)) != nil {
             throw Failure("Каталог CS Mac містить неочікуване посилання.")
         }
-        if action != .install {
-            guard installed else { throw Failure("Steam не встановлено.") }
-            await report("Передаю команду Steam…", nil)
-            try await execute(builder.steam(game: action == .game))
-            return
-        }
+    }
+
+    func prepare(report: @escaping Report) async throws {
         let runtime = builder.runtime
         let spec = try JSONDecoder().decode([String:String].self, from: Data(contentsOf: runtime.resources.appendingPathComponent("steam.json")))
         guard let hash = spec["sha256"], let url = URL(string: spec["url"] ?? ""),
@@ -134,17 +142,31 @@ struct SteamService {
         await report("Налаштовую окремий каталог Wine…", nil)
         try await execute(builder.wine(["wineboot", "-i"]))
         try Self.limit(prefix)
-        let name = UUID().uuidString + ".exe"
-        let target = disk.appendingPathComponent(name)
-        try fm.copyItem(at: file, to: target)
-        defer { try? fm.removeItem(at: target) }
-        guard try digest(target) == hash else { throw Failure("Пошкоджено копію SteamSetup.") }
-        await report("Залиште типовий шлях і зніміть прапорець запуску Steam наприкінці.", nil)
-        try await execute(builder.wine(["start", "/wait", "C:\\" + name]))
+        try fm.copyItem(at: file, to: setup)
+        staged.append(setup)
+        guard try digest(setup) == hash else { throw Failure("Пошкоджено копію SteamSetup.") }
+    }
+
+    func handoff(installing: Bool) async throws {
+        if staged.contains(bridge) == false {
+            let resource = builder.runtime.resources.appendingPathComponent("steam-bridge.exe")
+            try fm.copyItem(at: resource, to: bridge)
+            staged.append(bridge)
+            guard try digest(resource) == digest(bridge) else { throw Failure("Пошкоджено компонент запуску.") }
+            try await execute(builder.wine(["C:\\" + bridge.lastPathComponent, "fonts"]))
+        }
+        try await execute(builder.wine(["C:\\" + bridge.lastPathComponent, installing ? "install" : "open"]))
     }
 
     private func execute(_ command: Command) async throws {
         let result = try await runner.run(command)
-        if result.status != 0 { throw Failure("Wine завершився з кодом \(result.status).") }
+        switch result.status {
+        case 0: return
+        case 10: throw Failure("Не вдалося налаштувати шрифти Wine.")
+        case 13: throw Failure("Встановлення Steam перервано.")
+        case 14: throw Failure("Вікно інсталятора Steam не з’явилося.")
+        case 15: throw Failure("Steam ще не показав вікно. Перевірте, чи триває оновлення Steam.")
+        default: throw Failure("Wine завершився з кодом \(result.status).")
+        }
     }
 }
