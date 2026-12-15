@@ -4,16 +4,26 @@ Run the Windows version of Counter-Strike 1.6 through official Steam and patched
 
 [Українською](#uk)
 
-## Option 1 · CS Mac app (local preview)
+## Option 1 · CS Mac app
 
-**Version 1.0.3 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
+**[Download CS Mac 1.0.3 for Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/CS-Mac-1.0.3.dmg)** · Requires macOS 27.2 or later and Rosetta. Wine is included.
+
+The app is ad hoc signed. It has no Developer ID signature or Apple notarization. macOS may block the first launch.
+
+1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.0.3.dmg: OK`.
+
+   ```sh
+   cd ~/Downloads && printf '%s  %s\n' '1c07e7195da56847954e3e72571614e525072fba0e15fd93a3ddd003d1aabf1e' 'CS-Mac-1.0.3.dmg' | shasum -a 256 -c -
+   ```
+
+2. Open the DMG, drag **CS Mac.app** into **Applications**, then open the installed copy.
+3. If macOS cannot verify the developer and you trust this build, go to **System Settings → Privacy & Security → Open Anyway** and confirm **Open**. Keep Gatekeeper enabled. Stop if macOS reports malware or a damaged app. [Apple’s instructions](https://support.apple.com/en-us/102445).
+4. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
+5. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
 
 Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. In [pre-release tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
 
-1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.3.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.3.dmg: OK`.
-2. Open the DMG, drag **CS Mac.app** into Applications and open the copy. If macOS blocks it, stop and report the message. Keep Gatekeeper enabled.
-3. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
-4. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
+[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/3e0724800b3021aa688b0736cacad4faf6f4df60) · [Patches](https://github.com/nrnwest/cs-run-in-mac/tree/3e0724800b3021aa688b0736cacad4faf6f4df60/patches/wine) · [Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/sbom.cdx.json) · [Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/SHA256SUMS) · [All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.0.3)
 
 CS Mac stays in the Dock. Click its icon to reopen Steam. Choose **Quit** from the CS Mac Dock menu or press **⌘Q** while CS Mac is active to close Steam and its Wine session. If a game is running, you can cancel.
 
@@ -89,16 +99,26 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 Запускайте Windows-версію Counter-Strike 1.6 через офіційний Steam і Wine 11.0 з патчами. Для обох варіантів потрібні Rosetta, інтернет і обліковий запис Steam із придбаною грою. Steam завантажується із серверів Valve на ваш Mac. Дані входу й файли гри зберігаються у вас.
 
-## Варіант 1 · Застосунок CS Mac (локальне тестування)
+## Варіант 1 · Застосунок CS Mac
 
-**Версія 1.0.3 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
+**[Завантажити CS Mac 1.0.3 для Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/CS-Mac-1.0.3.dmg)** · Потрібні macOS 27.2 або новіша та Rosetta. Wine вже в комплекті.
+
+Застосунок має локальний підпис ad hoc. Підпису Developer ID та нотаризації Apple немає. macOS може заблокувати перший запуск.
+
+1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату `CS-Mac-1.0.3.dmg: OK`.
+
+   ```sh
+   cd ~/Downloads && printf '%s  %s\n' '1c07e7195da56847954e3e72571614e525072fba0e15fd93a3ddd003d1aabf1e' 'CS-Mac-1.0.3.dmg' | shasum -a 256 -c -
+   ```
+
+2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» й відкрийте встановлену копію.
+3. Якщо macOS не може перевірити розробника й ви довіряєте збірці, виберіть **Системні параметри → Приватність і безпека → Все одно відкрити** та підтвердьте **Відкрити**. Залиште Gatekeeper увімкненим. Якщо система повідомляє про шкідливе ПЗ або пошкодження застосунку, зупиніться. [Інструкція Apple](https://support.apple.com/uk-ua/102445).
+4. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
+5. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
 
 Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
 
-1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.3.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.3.dmg: OK`.
-2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» та відкрийте копію. Якщо macOS заблокує її, зупиніться й повідомте про помилку. Залиште Gatekeeper увімкненим.
-3. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
-4. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
+[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/3e0724800b3021aa688b0736cacad4faf6f4df60) · [Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/3e0724800b3021aa688b0736cacad4faf6f4df60/patches/wine) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/sbom.cdx.json) · [Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.3/SHA256SUMS) · [Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.0.3)
 
 CS Mac залишається в Dock. Натисніть іконку, щоб знову відкрити Steam. Щоб закрити Steam і його сеанс Wine, виберіть **Завершити** в меню іконки CS Mac або натисніть **⌘Q**, коли активний CS Mac. Якщо гра працює, вихід можна скасувати.
 
