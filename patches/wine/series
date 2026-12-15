@@ -3,3 +3,8 @@
 0003-opengl32-batch.patch
 0004-opengl32-frame-timing.patch
 0005-opengl32-stream.patch
+0006-opengl32-resume.patch
+0007-opengl32-attributes.patch
+0008-opengl32-indexed.patch
+0009-opengl32-state.patch
+0010-opengl32-matrix.patch

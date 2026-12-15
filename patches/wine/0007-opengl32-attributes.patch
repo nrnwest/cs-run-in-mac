@@ -1,0 +1,126 @@
+From 8d0c52e855571eba168a6cae6b0128c1af661665 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Tue, 15 Dec 2026 16:53:29 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D0=B5=D1=80=D0=B5=D0=B4?=
+ =?UTF-8?q?=D0=B0=D1=82=D0=B8=20=D0=BA=D0=BE=D0=BB=D1=8C=D0=BE=D1=80=D0=B8?=
+ =?UTF-8?q?=20=D0=B9=20=D0=BD=D0=BE=D1=80=D0=BC=D0=B0=D0=BB=D1=96=20=D0=B1?=
+ =?UTF-8?q?=D0=B5=D0=B7=20=D0=BF=D0=BE=D0=B2=D1=82=D0=BE=D1=80=D0=BD=D0=BE?=
+ =?UTF-8?q?=D0=B3=D0=BE=20=D0=BF=D0=BE=D1=88=D1=83=D0=BA=D1=83=20=D0=BA?=
+ =?UTF-8?q?=D0=BE=D0=BD=D1=82=D0=B5=D0=BA=D1=81=D1=82=D1=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h |  3 ++-
+ dlls/opengl32/unix_wgl.c | 33 ++++++++++++++++++++++++++++++++-
+ dlls/opengl32/wgl.c      |  9 ++++++---
+ 3 files changed, 40 insertions(+), 5 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index e915435..ac78191 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -12,7 +12,8 @@ struct cs_batch
+     UINT count;
+     BOOL stream;
+     struct cs_command commands[512];
+-    BOOL resume;
++    BOOL resume, timing;
++    UINT direct_attrs;
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 07dcc5f..6dcf4b9 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3023,7 +3023,7 @@ NTSTATUS cs_submit( void *args )
+         UINT code = cmd->code;
+         if (funcs)
+         {
+-            GLfloat value[3];
++            GLfloat value[4];
+             switch (code)
+             {
+             case unix_glBegin:
+@@ -3038,6 +3038,37 @@ NTSTATUS cs_submit( void *args )
+                 if (!funcs->p_glBindTexture) return STATUS_NOT_IMPLEMENTED;
+                 funcs->p_glBindTexture( cmd->data[1], cmd->data[2] );
+                 continue;
++            case unix_glColor4f:
++                if (!funcs->p_glColor4f) return STATUS_NOT_IMPLEMENTED;
++                memcpy( value, cmd->data + 1, 4 * sizeof(GLfloat) );
++                funcs->p_glColor4f( value[0], value[1], value[2], value[3] );
++                if (batch->timing) batch->direct_attrs++;
++                continue;
++            case unix_glColor3f:
++                if (!funcs->p_glColor3f) return STATUS_NOT_IMPLEMENTED;
++                memcpy( value, cmd->data + 1, 3 * sizeof(GLfloat) );
++                funcs->p_glColor3f( value[0], value[1], value[2] );
++                if (batch->timing) batch->direct_attrs++;
++                continue;
++            case unix_glNormal3f:
++                if (!funcs->p_glNormal3f) return STATUS_NOT_IMPLEMENTED;
++                memcpy( value, cmd->data + 1, 3 * sizeof(GLfloat) );
++                funcs->p_glNormal3f( value[0], value[1], value[2] );
++                if (batch->timing) batch->direct_attrs++;
++                continue;
++            case unix_glVertex2f:
++                if (!funcs->p_glVertex2f) return STATUS_NOT_IMPLEMENTED;
++                memcpy( value, cmd->data + 1, 2 * sizeof(GLfloat) );
++                funcs->p_glVertex2f( value[0], value[1] );
++                continue;
++            case unix_glColor4ub:
++            {
++                const GLubyte *rgba = (const GLubyte *)(cmd->data + 1);
++                if (!funcs->p_glColor4ub) return STATUS_NOT_IMPLEMENTED;
++                funcs->p_glColor4ub( rgba[0], rgba[1], rgba[2], rgba[3] );
++                if (batch->timing) batch->direct_attrs++;
++                continue;
++            }
+             case unix_glVertex3f:
+                 if (!funcs->p_glVertex3f) return STATUS_NOT_IMPLEMENTED;
+                 memcpy( value, cmd->data + 1, 3 * sizeof(GLfloat) );
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 443460d..3c050e5 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1743,16 +1743,18 @@ static struct cs_metrics *cs_start_metrics(void)
+ 
+ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ {
++    struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
+     char line[160];
+     DWORD written, pid = 0;
+     int len;
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+-                    pid == GetCurrentProcessId(), cs_stream && cs_enabled );
++                    pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0 );
++    if (batch) batch->direct_attrs = 0;
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->last = end;
+     m->calls = m->batches = m->sync = 0;
+@@ -1773,6 +1775,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+ 
+     batch->resume = FALSE;
+     batch->stream = cs_stream;
++    batch->timing = !!m;
+     cmd = &batch->commands[batch->count];
+     cmd->code = code;
+     switch (code)

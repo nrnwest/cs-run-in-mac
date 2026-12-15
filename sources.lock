@@ -44,6 +44,41 @@
         "origin": "CS Mac, patches/experimental",
         "license": "LGPL-2.1-or-later",
         "sha256": "25f23112044f5e4e80530bf34ac01e4f1696a35d5bef5ddf9201b65f322e2e59"
+      },
+      {
+        "file": "0006-opengl32-resume.patch",
+        "commit": "a47279e3f3d9921a935436ccb0f38809e806c524",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "fc20a8b9507f4d3b908d8d1c462aacf12c421b0bebec2f49d5cd86c4aa643290"
+      },
+      {
+        "file": "0007-opengl32-attributes.patch",
+        "commit": "8d0c52e855571eba168a6cae6b0128c1af661665",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "91dc9ccb5c3914caa2e8f305eadd6a501dfa478a736d85b26dde2d37a5a4785a"
+      },
+      {
+        "file": "0008-opengl32-indexed.patch",
+        "commit": "f2157b6ba366e840abf639a0c5994dfbc63bf3c3",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "06931002d87a808ef547bd05d0ee02a8dc0c60b011223ffa44ae9fb607d8047b"
+      },
+      {
+        "file": "0009-opengl32-state.patch",
+        "commit": "e78353cf3ebc244d528f5d76bdb1e09ae410ea78",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "3c68c085d7698832c51668517c9a0494582ab2286a5b4ceb469886e09c154954"
+      },
+      {
+        "file": "0010-opengl32-matrix.patch",
+        "commit": "cb94081a34b3028e2752704e4a3e64b1c2af1d99",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "6745f1f62e64b13667a6a8e6dc2b18989cba87d50389a598b91b3b3a11759b3b"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",

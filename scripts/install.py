@@ -182,6 +182,7 @@ def setup_steam(base, binary, spec):
     steam = disk / 'Program Files (x86)/Steam/steam.exe'
     env = dict(os.environ, WINEPREFIX=str(prefix), WINE_CS_STEAM_GPU='1', WINEDEBUG='-all',
                WINEDLLOVERRIDES='mscoree,mshtml,gameoverlayrenderer=')
+    env.pop('WINE_CS_FRAMES', None)
     if prefix.is_symlink() or disk.is_symlink():
         raise ValueError('Некоректний префікс Wine')
     if not steam.is_file():

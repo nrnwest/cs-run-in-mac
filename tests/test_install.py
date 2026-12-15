@@ -140,6 +140,7 @@ class InstallTests(unittest.TestCase):
                     (drives / 'z:').symlink_to('/')
                 elif cmd[1] == 'start':
                     self.assertFalse((prefix / 'dosdevices/z:').is_symlink())
+                    self.assertIsNone(kwargs['env'].get('WINE_CS_FRAMES'))
                     self.assertEqual(kwargs['env']['WINEPREFIX'], str(prefix))
                     self.assertEqual(cmd[2], '/wait')
                     self.assertEqual((disk / cmd[3][3:].replace('\\', '/')).read_bytes(), b'test')
@@ -148,7 +149,7 @@ class InstallTests(unittest.TestCase):
                 else:
                     self.assertEqual(cmd[-2:], [str(binary), str(prefix)])
 
-            with patch('subprocess.run', side_effect=simulate):
+            with patch.dict(os.environ, WINE_CS_FRAMES='1'), patch('subprocess.run', side_effect=simulate):
                 install.setup_steam(base, binary, dict(url='https://example.invalid/',
                                     signer='Valve Corp.', sha256=hashlib.sha256(b'test').hexdigest()))
             self.assertEqual(actions, ['-q', 'verify', 'wineboot', 'start',

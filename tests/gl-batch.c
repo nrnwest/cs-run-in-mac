@@ -1,6 +1,9 @@
 #include <windows.h>
 #include <GL/gl.h>
 #include <stdio.h>
+#ifdef TEST_GEOMETRY
+#include "gl-geometry.h"
+#endif
 int main(void)
 {
     WNDCLASSA wc = {0};
@@ -31,6 +34,9 @@ int main(void)
         return 4;
     ShowWindow(window,SW_SHOWNOACTIVATE); UpdateWindow(window); Sleep(300); SwapBuffers(dc);
     glViewport(0,0,32,32);
+#ifdef TEST_GEOMETRY
+    return geometry_test(dc);
+#endif
 #ifdef TEST_STREAM
     glClearColor(0,0,0,1);
     glClear(GL_COLOR_BUFFER_BIT);

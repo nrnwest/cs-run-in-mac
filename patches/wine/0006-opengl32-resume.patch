@@ -1,0 +1,61 @@
+From a47279e3f3d9921a935436ccb0f38809e806c524 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Tue, 15 Dec 2026 16:53:29 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D1=80=D0=BE=D0=B4=D0=BE?=
+ =?UTF-8?q?=D0=B2=D0=B6=D0=B8=D1=82=D0=B8=20=D0=BF=D0=BE=D1=82=D1=96=D0=BA?=
+ =?UTF-8?q?=20=D0=BA=D0=BE=D0=BC=D0=B0=D0=BD=D0=B4=20=D0=BF=D1=96=D1=81?=
+ =?UTF-8?q?=D0=BB=D1=8F=20=D0=B7=D0=B0=D0=BF=D0=BE=D0=B2=D0=BD=D0=B5=D0=BD?=
+ =?UTF-8?q?=D0=BD=D1=8F=20=D0=BF=D0=B0=D0=BA=D0=B5=D1=82=D0=B0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h | 1 +
+ dlls/opengl32/wgl.c      | 5 ++++-
+ 2 files changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index 1d51195..e915435 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -12,6 +12,7 @@ struct cs_batch
+     UINT count;
+     BOOL stream;
+     struct cs_command commands[512];
++    BOOL resume;
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 6aa9582..443460d 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1768,9 +1768,10 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     batch = NtCurrentTeb()->glReserved1[6];
+     if (!batch && code == unix_glBegin)
+         NtCurrentTeb()->glReserved1[6] = batch = calloc( 1, sizeof(*batch) );
+-    if (!batch || (!batch->count && code != unix_glBegin))
++    if (!batch || (!batch->count && !batch->resume && code != unix_glBegin))
+         return WINE_UNIX_CALL( code, args );
+ 
++    batch->resume = FALSE;
+     batch->stream = cs_stream;
+     cmd = &batch->commands[batch->count];
+     cmd->code = code;
+@@ -1813,6 +1814,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         break;
+     flush:
+     default:
++        if (!batch->count) return WINE_UNIX_CALL( code, args );
+         if (m) m->batches++;
+         status = WINE_UNIX_CALL( unix_cs_batch, batch );
+         batch->count = 0;
+@@ -1823,6 +1825,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     if (m) m->batches++;
+     status = WINE_UNIX_CALL( unix_cs_batch, batch );
+     batch->count = 0;
++    batch->resume = cs_stream && !status;
+     return status;
+ }
+ 

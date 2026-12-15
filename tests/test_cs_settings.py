@@ -33,19 +33,19 @@ class CounterStrikeSettings(unittest.TestCase):
             wine.write_text("""#!/usr/bin/env python3
 import json, os, sys
 print(json.dumps([os.environ['WINEPREFIX'], os.environ['WINE_CS_STEAM_GPU'],
-                  os.getenv('WINE_CS_GL_BATCH'), os.getenv('WINE_CS_GL_STREAM'), os.environ['WINEDLLOVERRIDES'], sys.argv[1:]]))
+                  os.getenv('WINE_CS_FRAMES'), os.getenv('WINE_CS_GL_BATCH'), os.getenv('WINE_CS_GL_STREAM'), os.getenv('WINE_CS_GL_INDEXED'), os.getenv('WINE_CS_GL_STATE'), os.environ['WINEDLLOVERRIDES'], sys.argv[1:]]))
 """)
             wine.chmod(0o700)
-            result = subprocess.run(['/bin/sh', str(script)], env=dict(os.environ, HOME=home),
+            result = subprocess.run(['/bin/sh', str(script)], env=dict(os.environ, WINE_CS_FRAMES='1', HOME=home),
                                     check=True, text=True, capture_output=True)
             self.assertEqual(json.loads(result.stdout), [
-                home + '/wine-work/steam-dev-11', '1', '1', '1', 'mscoree,mshtml,gameoverlayrenderer=',
+                home + '/wine-work/steam-dev-11', '1', None, '1', '1', '1', '1', 'mscoree,mshtml,gameoverlayrenderer=',
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu', '-applaunch', '10'],
             ])
             current = Path(home) / 'wine-work/wine-current/bin/wine'
             current.parent.mkdir(parents=True)
             current.write_text('#!/bin/sh\nprintf "%s" "$WINEPREFIX"\n')
             current.chmod(0o700)
-            result = subprocess.run(['/bin/sh', str(script)], env=dict(os.environ, HOME=home),
+            result = subprocess.run(['/bin/sh', str(script)], env=dict(os.environ, WINE_CS_FRAMES='1', HOME=home),
                                     check=True, text=True, capture_output=True)
             self.assertEqual(result.stdout, home + '/wine-work/steam-dev-11')

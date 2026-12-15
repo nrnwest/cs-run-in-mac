@@ -1,0 +1,263 @@
+From f2157b6ba366e840abf639a0c5994dfbc63bf3c3 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Tue, 15 Dec 2026 16:53:29 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9E=D0=B1=E2=80=99=D1=94=D0=B4?=
+ =?UTF-8?q?=D0=BD=D0=B0=D1=82=D0=B8=20=D1=81=D1=83=D0=BC=D1=96=D1=81=D0=BD?=
+ =?UTF-8?q?=D1=96=20=D1=81=D0=BC=D1=83=D0=B3=D0=B8=20=D1=82=D0=B0=20=D0=B2?=
+ =?UTF-8?q?=D1=96=D1=8F=D0=BB=D0=B0=20=D0=B7=D0=B0=20=D0=BE=D0=BA=D1=80?=
+ =?UTF-8?q?=D0=B5=D0=BC=D0=B8=D0=BC=20=D0=BF=D1=80=D0=B0=D0=BF=D0=BE=D1=80?=
+ =?UTF-8?q?=D1=86=D0=B5=D0=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h |   8 ++-
+ dlls/opengl32/private.h  |   2 +-
+ dlls/opengl32/unix_wgl.c | 107 +++++++++++++++++++++++++++++++++++++++
+ dlls/opengl32/wgl.c      |  23 ++++++---
+ 4 files changed, 130 insertions(+), 10 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index ac78191..b63fcc2 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -1,6 +1,8 @@
+ #ifndef CS_BATCH_H
+ #define CS_BATCH_H
+ 
++#define CS_GROUP_CAPACITY 4096
++
+ struct cs_command
+ {
+     UINT code;
+@@ -11,9 +13,11 @@ struct cs_batch
+ {
+     UINT count;
+     BOOL stream;
+-    struct cs_command commands[512];
++    struct cs_command commands[CS_GROUP_CAPACITY];
+     BOOL resume, timing;
+-    UINT direct_attrs;
++    UINT direct_attrs, indexed_draws;
++    BOOL indexed;
++    UINT limit;
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index ebbce6f..55ba4ac 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -66,7 +66,7 @@ static inline NTSTATUS cs_fast( unsigned int code, void *args )
+     }
+     memcpy( &teb, args, sizeof(teb) );
+     batch = teb->glReserved1[6];
+-    if (!batch || !batch->stream || !batch->count || batch->count >= ARRAY_SIZE(batch->commands) - 1)
++    if (!batch || !batch->stream || !batch->count || batch->count >= batch->limit - 1)
+         return cs_dispatch( code, args );
+ 
+     cmd = &batch->commands[batch->count];
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 6dcf4b9..8817318 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3002,11 +3002,108 @@ NTSTATUS wow64_get_pixel_formats( void *args )
+ 
+ #endif
+ 
++#ifdef _WIN64
++struct cs_vertex
++{
++    GLfloat tex[2], color[4], pos[3];
++};
++
++static BOOL cs_arrays_available( const struct opengl_funcs *gl )
++{
++    GLint state = 0;
++    if (!gl->p_glIsEnabled || !gl->p_glGetIntegerv || !gl->p_glDrawElements || !gl->p_glPushClientAttrib ||
++        !gl->p_glPopClientAttrib || !gl->p_glVertexPointer || !gl->p_glColorPointer ||
++        !gl->p_glTexCoordPointer || !gl->p_glEnableClientState || !gl->p_glColor4f ||
++        !gl->p_glTexCoord2f) return FALSE;
++
++    if (gl->p_glIsEnabled( GL_NORMAL_ARRAY ) || gl->p_glIsEnabled( GL_INDEX_ARRAY ) ||
++        gl->p_glIsEnabled( GL_EDGE_FLAG_ARRAY ) || gl->p_glIsEnabled( GL_SECONDARY_COLOR_ARRAY ) ||
++        gl->p_glIsEnabled( GL_FOG_COORD_ARRAY )) return FALSE;
++    /* Вказівники на локальні дані допустимі лише без буферів OpenGL. */
++    gl->p_glGetIntegerv( GL_ARRAY_BUFFER_BINDING, &state );
++    if (state) return FALSE;
++    gl->p_glGetIntegerv( GL_ELEMENT_ARRAY_BUFFER_BINDING, &state );
++    if (state) return FALSE;
++    gl->p_glGetIntegerv( GL_CLIENT_ACTIVE_TEXTURE, &state );
++    if (state != GL_TEXTURE0) return FALSE;
++    gl->p_glGetIntegerv( GL_CLIENT_ATTRIB_STACK_DEPTH, &state );
++    if (state) return FALSE;
++    gl->p_glGetIntegerv( GL_LIST_INDEX, &state );
++    if (state) return FALSE;
++    return TRUE;
++}
++
++static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count,
++                           BOOL *checked, BOOL *enabled )
++{
++    struct cs_vertex vertices[CS_GROUP_CAPACITY / 3];
++    GLushort indices[CS_GROUP_CAPACITY];
++    UINT end = 0, n = 0, used = 0, groups = 0;
++    const struct cs_vertex *last;
++
++    /* Об'єднуємо лише цілі смуги та віяла з однаковим форматом вершин. */
++    while (end < count && cmd[end].code == unix_glBegin)
++    {
++        UINT mode = cmd[end].data[1], start = n, i = end + 1, saved = used;
++        if (mode != GL_TRIANGLE_STRIP && mode != GL_TRIANGLE_FAN) break;
++        while (i + 2 < count && cmd[i].code == unix_glTexCoord2f &&
++               (cmd[i+1].code == unix_glColor4f || cmd[i+1].code == unix_glColor3f) &&
++               cmd[i+2].code == unix_glVertex3f)
++        {
++            struct cs_vertex *v = vertices + n;
++            memcpy( v->tex, cmd[i].data + 1, sizeof(v->tex) );
++            v->color[3] = 1.0f;
++            memcpy( v->color, cmd[i+1].data + 1, (cmd[i+1].code == unix_glColor4f ? 4 : 3) * sizeof(GLfloat) );
++            memcpy( v->pos, cmd[i+2].data + 1, sizeof(v->pos) );
++            if (n >= start + 2)
++            {
++                BOOL odd = mode == GL_TRIANGLE_STRIP && ((n - start) & 1);
++                indices[used++] = mode == GL_TRIANGLE_FAN ? start : n - 2 + odd;
++                indices[used++] = n - 1 - odd;
++                indices[used++] = n;
++            }
++            n++;
++            i += 3;
++        }
++        if (i == count || cmd[i].code != unix_glEnd || n - start < 3)
++        {
++            n = start;
++            used = saved;
++            break;
++        }
++        end = i + 1;
++        groups++;
++    }
++    if (groups < 3) return 0;
++    if (!*checked)
++    {
++        *checked = TRUE;
++        *enabled = cs_arrays_available( gl );
++        if (!*enabled) return 0;
++    }
++    gl->p_glPushClientAttrib( GL_CLIENT_VERTEX_ARRAY_BIT );
++    gl->p_glVertexPointer( 3, GL_FLOAT, sizeof(*vertices), vertices->pos );
++    gl->p_glColorPointer( 4, GL_FLOAT, sizeof(*vertices), vertices->color );
++    gl->p_glTexCoordPointer( 2, GL_FLOAT, sizeof(*vertices), vertices->tex );
++    gl->p_glEnableClientState( GL_VERTEX_ARRAY );
++    gl->p_glEnableClientState( GL_COLOR_ARRAY );
++    gl->p_glEnableClientState( GL_TEXTURE_COORD_ARRAY );
++    gl->p_glDrawElements( GL_TRIANGLES, used, GL_UNSIGNED_SHORT, indices );
++    gl->p_glPopClientAttrib();
++    last = vertices + n - 1;
++    gl->p_glColor4f( last->color[0], last->color[1], last->color[2], last->color[3] );
++    gl->p_glTexCoord2f( last->tex[0], last->tex[1] );
++    return end;
++}
++
++#endif
++
+ NTSTATUS cs_submit( void *args )
+ {
+ #ifdef _WIN64
+     struct cs_batch *batch = args;
+     UINT i, count = batch->count;
++    BOOL indexed = batch->indexed, checked = FALSE;
+     const struct opengl_funcs *funcs = NULL;
+     NTSTATUS status;
+ 
+@@ -3027,6 +3124,16 @@ NTSTATUS cs_submit( void *args )
+             switch (code)
+             {
+             case unix_glBegin:
++                if (indexed)
++                {
++                    UINT consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed );
++                    if (consumed)
++                    {
++                        if (batch->timing) batch->indexed_draws++;
++                        i += consumed - 1;
++                        continue;
++                    }
++                }
+                 if (!funcs->p_glBegin) return STATUS_NOT_IMPLEMENTED;
+                 funcs->p_glBegin( cmd->data[1] );
+                 continue;
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 3c050e5..57ece85 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1713,7 +1713,7 @@ static NTSTATUS WINAPI call_gl_debug_message_callback( void *args, ULONG size )
+ #ifdef __i386__
+ static BOOL cs_enabled;
+ 
+-static BOOL cs_timing, cs_stream;
++static BOOL cs_timing, cs_stream, cs_indexed;
+ 
+ static LONGLONG cs_now(void)
+ {
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1750,11 +1750,12 @@ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+-                    pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0 );
+-    if (batch) batch->direct_attrs = 0;
++                    pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
++                    batch ? batch->indexed_draws : 0 );
++    if (batch) batch->direct_attrs = batch->indexed_draws = 0;
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->last = end;
+     m->calls = m->batches = m->sync = 0;
+@@ -1773,9 +1774,16 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     if (!batch || (!batch->count && !batch->resume && code != unix_glBegin))
+         return WINE_UNIX_CALL( code, args );
+ 
+-    batch->resume = FALSE;
+     batch->stream = cs_stream;
+     batch->timing = !!m;
++    batch->indexed = cs_indexed;
++    if (!batch->count && !batch->resume)
++    {
++        GLenum mode = code == unix_glBegin ? ((struct glBegin_params *)args)->mode : 0;
++        batch->limit = cs_stream && cs_indexed && (mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN)
++                       ? CS_GROUP_CAPACITY : 512;
++    }
++    batch->resume = FALSE;
+     cmd = &batch->commands[batch->count];
+     cmd->code = code;
+     switch (code)
+@@ -1824,7 +1832,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         if (status) return status;
+         return WINE_UNIX_CALL( code, args );
+     }
+-    if (++batch->count < ARRAY_SIZE(batch->commands) && (cs_stream || code != unix_glEnd)) return STATUS_SUCCESS;
++    if (++batch->count < batch->limit && (cs_stream || code != unix_glEnd)) return STATUS_SUCCESS;
+     if (m) m->batches++;
+     status = WINE_UNIX_CALL( unix_cs_batch, batch );
+     batch->count = 0;
+@@ -1887,6 +1895,7 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+             name = len && len < ARRAY_SIZE(path) ? wcsrchr( path, '\\' ) : NULL;
+             cs_timing = name && !wcsicmp( name + 1, L"hl.exe" ) &&
+                         GetEnvironmentVariableA( "WINE_CS_FRAMES", value, sizeof(value) ) == 1 && value[0] == '1';
++            cs_indexed = GetEnvironmentVariableA( "WINE_CS_GL_INDEXED", value, sizeof(value) ) == 1 && value[0] == '1';
+             cs_stream = GetEnvironmentVariableA( "WINE_CS_GL_STREAM", value, sizeof(value) ) == 1 && value[0] == '1';
+             cs_enabled = name && !wcsicmp( name + 1, L"hl.exe" ) &&
+                          GetEnvironmentVariableA( "WINE_CS_GL_BATCH", value, sizeof(value) ) == 1 && value[0] == '1';

@@ -36,15 +36,21 @@ guard FileManager.default.isReadableFile(atPath: steam.path) else {
 let process = Process()
 process.executableURL = wine
 process.currentDirectoryURL = steam.deletingLastPathComponent()
-process.environment = environment.merging([
+process.environment = environment.filter { $0.key != "WINE_CS_FRAMES" }.merging([
     "WINE_CS_STEAM_GPU": "1",
     "WINE_CS_GL_BATCH": "1",
     "WINE_CS_GL_STREAM": "1",
+    "WINE_CS_GL_INDEXED": "1",
+    "WINE_CS_GL_STATE": "1",
     "WINEDEBUG": "-all",
     "WINEPREFIX": prefix.path,
     "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
 ]) { _, value in value }
 process.arguments = [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"]
+#if CS_FPS_TEST
+process.environment?["WINE_CS_FRAMES"] = "1"
+process.arguments?.append(contentsOf: ["-applaunch", "10"])
+#endif
 process.standardInput = FileHandle.nullDevice
 process.standardOutput = FileHandle.nullDevice
 process.standardError = FileHandle.nullDevice

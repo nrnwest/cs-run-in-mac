@@ -13,22 +13,30 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.cs16.steam-wine</string>
   <key>CFBundleExecutable</key><string>SteamWine</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.3</string>
-  <key>CFBundleVersion</key><string>4</string>
+  <key>CFBundleShortVersionString</key><string>1.0.4</string>
+  <key>CFBundleVersion</key><string>5</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 PLIST
-if [ "$#" -eq 3 ]; then
+if [ "$#" -eq 3 ] || [ "$#" -eq 4 ]; then
     /usr/bin/plutil -insert SteamWineExecutable -string "$2" "$app/Contents/Info.plist"
     /usr/bin/plutil -insert SteamWinePrefix -string "$3" "$app/Contents/Info.plist"
+fi
+if [ "$#" -eq 4 ] && [ "$4" = "--fps-test" ]; then
+    /usr/bin/plutil -replace CFBundleIdentifier -string local.cs16.steam-wine-fps "$app/Contents/Info.plist"
+    /usr/bin/plutil -replace CFBundleDisplayName -string "Steam Wine FPS" "$app/Contents/Info.plist"
+    /usr/bin/plutil -replace CFBundleName -string "Steam Wine FPS" "$app/Contents/Info.plist"
+    set -- -D CS_FPS_TEST
+else
+    set --
 fi
 icon=/Applications/Steam.app/Contents/Resources/Steam.icns
 if [ -r "$icon" ]; then
     cp "$icon" "$app/Contents/Resources/Steam.icns"
     /usr/bin/plutil -insert CFBundleIconFile -string Steam.icns "$app/Contents/Info.plist"
 fi
-/usr/bin/swiftc -O -module-cache-path "${TMPDIR:-/tmp}/cs16-swift-$(id -u)" \
+/usr/bin/swiftc -O "$@" -module-cache-path "${TMPDIR:-/tmp}/cs16-swift-$(id -u)" \
     "$src/steam-app.swift" -o "$app/Contents/MacOS/SteamWine"
 /usr/bin/codesign --sign - --timestamp=none "$app"
 /usr/bin/codesign --verify --strict "$app"

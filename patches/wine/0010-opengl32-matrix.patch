@@ -1,0 +1,137 @@
+From cb94081a34b3028e2752704e4a3e64b1c2af1d99 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Tue, 15 Dec 2026 19:55:59 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D0=B5=D1=80=D0=B5=D0=B4?=
+ =?UTF-8?q?=D0=B0=D1=82=D0=B8=20=D0=BC=D0=B0=D1=82=D1=80=D0=B8=D1=86=D1=96?=
+ =?UTF-8?q?=20=D0=B9=20=D0=B7=D0=B0=D0=B2=D0=B5=D1=80=D1=88=D0=B8=D1=82?=
+ =?UTF-8?q?=D0=B8=20=D0=BF=D0=B0=D0=BA=D0=B5=D1=82=20=D0=BF=D1=96=D0=B4=20?=
+ =?UTF-8?q?=D1=87=D0=B0=D1=81=20glDrawArrays?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/private.h  |  2 +-
+ dlls/opengl32/unix_wgl.c |  9 +++++++++
+ dlls/opengl32/wgl.c      | 30 ++++++++++++++++++++++++------
+ 3 files changed, 34 insertions(+), 7 deletions(-)
+
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index 55ba4ac..8c819ef 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -34,7 +34,7 @@ struct cs_metrics
+ {
+     HANDLE log;
+     LONGLONG frequency, last, sync;
+-    UINT calls, batches, frames;
++    UINT calls, batches, frames, array_draws;
+ };
+ 
+ extern NTSTATUS cs_dispatch( unsigned int code, void *args );
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index a0a9f5e..0383bfd 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3203,6 +3203,15 @@ NTSTATUS cs_submit( void *args )
+             status = __wine_unix_call_wow64_funcs[code]( cmd->data );
+             if (status) return status;
+             break;
++        case unix_glDrawArrays:
++        case unix_glPushMatrix:
++        case unix_glPopMatrix:
++        case unix_glLoadIdentity:
++        case unix_glMatrixMode:
++        case unix_glCullFace:
++        case unix_glPolygonOffset:
++        case unix_glTranslatef:
++        case unix_glRotatef:
+         case unix_glEnable:
+         case unix_glDisable:
+         case unix_glDepthMask:
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 0ce65e5..c14c633 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1750,15 +1750,15 @@ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+-                    batch ? batch->indexed_draws : 0 );
++                    batch ? batch->indexed_draws : 0, m->array_draws );
+     if (batch) batch->direct_attrs = batch->indexed_draws = 0;
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->last = end;
+-    m->calls = m->batches = m->sync = 0;
++    m->calls = m->batches = m->array_draws = m->sync = 0;
+     m->frames++;
+ }
+ 
+@@ -1795,6 +1795,14 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         memcpy( cmd->data + 1, ((struct glColor3ubv_params *)args)->v, 3 );
+         ((GLubyte *)(cmd->data + 1))[3] = 255;
+         break;
++    case unix_glPushMatrix:
++    case unix_glPopMatrix:
++    case unix_glLoadIdentity:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, sizeof(UINT) );
++        break;
++    case unix_glMatrixMode:
++    case unix_glCullFace:
+     case unix_glEnable:
+     case unix_glDisable:
+     case unix_glActiveTextureARB:
+@@ -1808,14 +1816,22 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         if (!cs_state) goto flush;
+         memcpy( cmd->data, args, sizeof(UINT) + sizeof(GLboolean) );
+         break;
++    case unix_glPolygonOffset:
+     case unix_glBlendFunc:
+         if (!cs_state) goto flush;
+         memcpy( cmd->data, args, 3 * sizeof(UINT) );
+         break;
++    case unix_glDrawArrays:
++        if (!cs_state) goto flush;
++        if (m) m->array_draws++;
++        memcpy( cmd->data, args, 4 * sizeof(UINT) );
++        break;
++    case unix_glTranslatef:
+     case unix_glTexEnvf:
+         if (!cs_state) goto flush;
+         memcpy( cmd->data, args, 4 * sizeof(UINT) );
+         break;
++    case unix_glRotatef:
+     case unix_glVertexPointer:
+     case unix_glTexCoordPointer:
+         if (!cs_state) goto flush;
+@@ -1865,11 +1881,13 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         if (status) return status;
+         return WINE_UNIX_CALL( code, args );
+     }
+-    if (++batch->count < batch->limit && (cs_stream || code != unix_glEnd)) return STATUS_SUCCESS;
++    /* Виконайте малювання до повернення керування власнику масиву. */
++    if (++batch->count < batch->limit && code != unix_glDrawArrays &&
++        (cs_stream || code != unix_glEnd)) return STATUS_SUCCESS;
+     if (m) m->batches++;
+     status = WINE_UNIX_CALL( unix_cs_batch, batch );
+     batch->count = 0;
+-    batch->resume = cs_stream && !status;
++    batch->resume = cs_stream && !status && code != unix_glDrawArrays;
+     return status;
+ }
+ 

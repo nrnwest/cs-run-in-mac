@@ -1,0 +1,125 @@
+From e78353cf3ebc244d528f5d76bdb1e09ae410ea78 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Tue, 15 Dec 2026 19:09:43 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D0=B5=D1=80=D0=B5=D0=B4?=
+ =?UTF-8?q?=D0=B0=D1=82=D0=B8=20=D0=B7=D0=BC=D1=96=D0=BD=D0=B8=20=D1=81?=
+ =?UTF-8?q?=D1=82=D0=B0=D0=BD=D1=83=20=D1=80=D0=B0=D0=B7=D0=BE=D0=BC=20?=
+ =?UTF-8?q?=D1=96=D0=B7=20=D0=B3=D0=B5=D0=BE=D0=BC=D0=B5=D1=82=D1=80=D1=96?=
+ =?UTF-8?q?=D1=94=D1=8E=20=D0=B7=D0=B0=20=D0=BE=D0=BA=D1=80=D0=B5=D0=BC?=
+ =?UTF-8?q?=D0=B8=D0=BC=20=D0=BF=D1=80=D0=B0=D0=BF=D0=BE=D1=80=D1=86=D0=B5?=
+ =?UTF-8?q?=D0=BC?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/unix_wgl.c | 15 +++++++++++++++
+ dlls/opengl32/wgl.c      | 41 +++++++++++++++++++++++++++++++++++++---
+ 2 files changed, 53 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 8817318..a0a9f5e 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3195,6 +3195,21 @@ NTSTATUS cs_submit( void *args )
+         }
+         switch (code)
+         {
++        case unix_glEnableClientState:
++        case unix_glDisableClientState:
++        case unix_glVertexPointer:
++        case unix_glTexCoordPointer:
++            checked = FALSE;
++            status = __wine_unix_call_wow64_funcs[code]( cmd->data );
++            if (status) return status;
++            break;
++        case unix_glEnable:
++        case unix_glDisable:
++        case unix_glDepthMask:
++        case unix_glActiveTextureARB:
++        case unix_glShadeModel:
++        case unix_glBlendFunc:
++        case unix_glTexEnvf:
+         case unix_glBindTexture:
+         case unix_glBegin:
+         case unix_glEnd:
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 57ece85..0ce65e5 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1713,7 +1713,7 @@ static NTSTATUS WINAPI call_gl_debug_message_callback( void *args, ULONG size )
+ #ifdef __i386__
+ static BOOL cs_enabled;
+ 
+-static BOOL cs_timing, cs_stream, cs_indexed;
++static BOOL cs_timing, cs_stream, cs_indexed, cs_state;
+ 
+ static LONGLONG cs_now(void)
+ {
+@@ -1771,7 +1771,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     batch = NtCurrentTeb()->glReserved1[6];
+     if (!batch && code == unix_glBegin)
+         NtCurrentTeb()->glReserved1[6] = batch = calloc( 1, sizeof(*batch) );
+-    if (!batch || (!batch->count && !batch->resume && code != unix_glBegin))
++    if (!batch || (!batch->count && !batch->resume && !cs_state && code != unix_glBegin))
+         return WINE_UNIX_CALL( code, args );
+ 
+     batch->stream = cs_stream;
+@@ -1780,7 +1780,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     if (!batch->count && !batch->resume)
+     {
+         GLenum mode = code == unix_glBegin ? ((struct glBegin_params *)args)->mode : 0;
+-        batch->limit = cs_stream && cs_indexed && (mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN)
++        batch->limit = (cs_state && code != unix_glBegin) || (cs_stream && cs_indexed && (mode == GL_TRIANGLE_STRIP || mode == GL_TRIANGLE_FAN))
+                        ? CS_GROUP_CAPACITY : 512;
+     }
+     batch->resume = FALSE;
+@@ -1788,6 +1788,39 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     cmd->code = code;
+     switch (code)
+     {
++    case unix_glColor3ubv:
++        if (!cs_state) goto flush;
++        cmd->code = unix_glColor4ub;
++        memcpy( cmd->data, args, sizeof(UINT) );
++        memcpy( cmd->data + 1, ((struct glColor3ubv_params *)args)->v, 3 );
++        ((GLubyte *)(cmd->data + 1))[3] = 255;
++        break;
++    case unix_glEnable:
++    case unix_glDisable:
++    case unix_glActiveTextureARB:
++    case unix_glShadeModel:
++    case unix_glEnableClientState:
++    case unix_glDisableClientState:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, 2 * sizeof(UINT) );
++        break;
++    case unix_glDepthMask:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, sizeof(UINT) + sizeof(GLboolean) );
++        break;
++    case unix_glBlendFunc:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, 3 * sizeof(UINT) );
++        break;
++    case unix_glTexEnvf:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, 4 * sizeof(UINT) );
++        break;
++    case unix_glVertexPointer:
++    case unix_glTexCoordPointer:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, args, 5 * sizeof(UINT) );
++        break;
+     case unix_glBegin:
+     case unix_glColor4ub:
+         memcpy( cmd->data, args, 2 * sizeof(UINT) );
+@@ -1897,6 +1930,8 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+                         GetEnvironmentVariableA( "WINE_CS_FRAMES", value, sizeof(value) ) == 1 && value[0] == '1';
+             cs_indexed = GetEnvironmentVariableA( "WINE_CS_GL_INDEXED", value, sizeof(value) ) == 1 && value[0] == '1';
+             cs_stream = GetEnvironmentVariableA( "WINE_CS_GL_STREAM", value, sizeof(value) ) == 1 && value[0] == '1';
++            cs_state = cs_stream && GetEnvironmentVariableA( "WINE_CS_GL_STATE", value, sizeof(value) ) == 1 &&
++                       value[0] == '1';
+             cs_enabled = name && !wcsicmp( name + 1, L"hl.exe" ) &&
+                          GetEnvironmentVariableA( "WINE_CS_GL_BATCH", value, sizeof(value) ) == 1 && value[0] == '1';
+         }
