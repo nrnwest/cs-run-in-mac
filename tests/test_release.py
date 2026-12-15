@@ -10,6 +10,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_gl_build(self):
+        from scripts.patches import verified_series
+        spec = json.loads((ROOT / 'sources.lock').read_text())['wine']
+        patches = verified_series(ROOT / 'patches/wine', spec['patches'])
+        self.assertEqual([name[:4] for name, _ in patches], ['0001', '0002', '0003', '0004', '0005'])
+        with tempfile.TemporaryDirectory() as tmp:
+            makefile = Path(tmp) / 'Makefile'
+            makefile.write_text('i386_CFLAGS = -g -O2\n')
+            wine.configure_gl(makefile, spec)
+            self.assertEqual(makefile.read_text().splitlines()[-1],
+                             'dlls/opengl32/i386-windows/thunks.o dlls/opengl32/i386-windows/wgl.o: '
+                             'i386_CFLAGS += -msse2 -mfpmath=sse')
+
     def test_portable(self):
         spec = json.loads((ROOT / 'sources.lock').read_text())['wine']
         with tempfile.TemporaryDirectory() as tmp:
@@ -121,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.0.2')
+        self.assertEqual(release.VERSION, '1.0.3')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_dock_lifecycle(self):

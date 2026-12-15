@@ -30,12 +30,12 @@ import json, os, sys
 from pathlib import Path
 Path(os.environ['HOME'], 'result.json').write_text(json.dumps([
     os.environ['WINE_CS_STEAM_GPU'], os.environ['WINEDEBUG'], os.environ['WINEPREFIX'],
-    os.environ['WINEDLLOVERRIDES'], sys.argv[1:]]))
+    os.getenv('WINE_CS_GL_BATCH'), os.getenv('WINE_CS_GL_STREAM'), os.environ['WINEDLLOVERRIDES'], sys.argv[1:]]))
 """)
             wine.chmod(0o700)
             subprocess.run([str(binary)], env=dict(os.environ, HOME=directory), check=True, timeout=15)
             self.assertEqual(json.loads((home / 'result.json').read_text()), [
-                '1', '-all', str(prefix), 'mscoree,mshtml,gameoverlayrenderer=',
+                '1', '-all', str(prefix), '1', '1', 'mscoree,mshtml,gameoverlayrenderer=',
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu'],
             ])
 

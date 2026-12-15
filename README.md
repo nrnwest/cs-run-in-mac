@@ -6,9 +6,11 @@ Run the Windows version of Counter-Strike 1.6 through official Steam and patched
 
 ## Option 1 · CS Mac app (local preview)
 
-**Version 1.0.2 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
+**Version 1.0.3 is being tested. There is no public DMG download yet.** The current build targets Apple Silicon and macOS 27.2 or later. It bundles Wine and the verification tools, so you don't need Xcode, Homebrew or a compiler.
 
-1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.2.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.2.dmg: OK`.
+Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. In [pre-release tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
+
+1. For a test copy, verify the disk image against the supplied checksum file. In the folder containing both files, run `grep '  CS-Mac-1.0.3.dmg$' SHA256SUMS | shasum -a 256 -c -`. Expect `CS-Mac-1.0.3.dmg: OK`.
 2. Open the DMG, drag **CS Mac.app** into Applications and open the copy. If macOS blocks it, stop and report the message. Keep Gatekeeper enabled.
 3. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
 4. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
@@ -60,7 +62,7 @@ Run these commands from the repository root without sudo. They cover **all Wine 
 
 ## Why build from source?
 
-We designed this project so you can **check exactly what goes into your Wine build** and look for unwanted additions yourself. The repository includes the [original source archives](sources/) for Wine, FreeType, GMP, Nettle, libtasn1, and GnuTLS. You can inspect [both Wine patches](patches/wine/), the [installer](scripts/install.py), [build commands](scripts/wine.py), and [launcher](scripts/steam-app.swift) before running them. No prebuilt Wine package, Steam client, game, or login data is bundled.
+We designed this project so you can **check exactly what goes into your Wine build** and look for unwanted additions yourself. The repository includes the [original source archives](sources/) for Wine, FreeType, GMP, Nettle, libtasn1, and GnuTLS. You can inspect [all five Wine patches](patches/wine/), the [installer](scripts/install.py), [build commands](scripts/wine.py), and [launcher](scripts/steam-app.swift) before running them. No prebuilt Wine package, Steam client, game, or login data is bundled.
 
 - [sources.lock](sources.lock) records upstream URLs, versions, SHA-256 hashes, signing fingerprints, and patch order. Compare them with upstream sources independently. [Public keys and signatures](verification/) and [dependency licenses](licenses/) are included.
 - `./install.sh --verify` checks the archives, signatures, and patches offline. These checks detect differences from the recorded inputs. They cannot prove that the code is harmless or that the repository itself is authentic.
@@ -89,9 +91,11 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 ## Варіант 1 · Застосунок CS Mac (локальне тестування)
 
-**Версія 1.0.2 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
+**Версія 1.0.3 проходить тестування. Публічного DMG поки немає.** Поточну збірку підготовлено для Apple Silicon і macOS 27.2 або новішої. Wine та засоби перевірки вже в комплекті. Xcode, Homebrew і компілятор не потрібні.
 
-1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.2.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.2.dmg: OK`.
+Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
+
+1. Якщо маєте тестову копію, перевірте контрольну суму образу. У каталозі з обома файлами виконайте `grep '  CS-Mac-1.0.3.dmg$' SHA256SUMS | shasum -a 256 -c -`. Очікуваний результат — `CS-Mac-1.0.3.dmg: OK`.
 2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» та відкрийте копію. Якщо macOS заблокує її, зупиніться й повідомте про помилку. Залиште Gatekeeper увімкненим.
 3. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
 4. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
@@ -143,7 +147,7 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 
 ## Навіщо збирати з вихідного коду?
 
-Ми спеціально організували проєкт так, щоб кожен міг **перевірити, що саме входить до його збірки Wine**, і самостійно переконатися, що в змінах немає нічого зайвого. У репозиторії є [оригінальні архіви вихідного коду](sources/) Wine, FreeType, GMP, Nettle, libtasn1 та GnuTLS. Перед запуском можна переглянути [обидва патчі Wine](patches/wine/), [інсталятор](scripts/install.py), [команди збірки](scripts/wine.py) й [код застосунку](scripts/steam-app.swift). Готова збірка Wine, клієнт Steam, гра й дані входу до комплекту не входять.
+Ми спеціально організували проєкт так, щоб кожен міг **перевірити, що саме входить до його збірки Wine**, і самостійно переконатися, що в змінах немає нічого зайвого. У репозиторії є [оригінальні архіви вихідного коду](sources/) Wine, FreeType, GMP, Nettle, libtasn1 та GnuTLS. Перед запуском можна переглянути [усі п’ять патчів Wine](patches/wine/), [інсталятор](scripts/install.py), [команди збірки](scripts/wine.py) й [код застосунку](scripts/steam-app.swift). Готова збірка Wine, клієнт Steam, гра й дані входу до комплекту не входять.
 
 - У [sources.lock](sources.lock) зафіксовано офіційні адреси, версії, SHA-256, відбитки ключів і порядок патчів. Звірте їх незалежно з даними розробників. У комплекті є [відкриті ключі й підписи](verification/) та [ліцензії залежностей](licenses/).
 - `./install.sh --verify` перевіряє архіви, підписи й патчі без мережі. Ці перевірки виявляють розбіжності із зафіксованими файлами. Самі по собі вони не гарантують безпечності коду чи автентичності репозиторію.

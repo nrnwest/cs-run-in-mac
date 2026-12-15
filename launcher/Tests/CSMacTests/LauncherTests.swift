@@ -42,6 +42,8 @@ extension LauncherTests {
         XCTAssertEqual(command.args, [#"C:\bridge.exe"#, "open"])
         XCTAssertEqual(command.env["WINEPREFIX"], root.path)
         XCTAssertEqual(command.env["WINE_CS_STEAM_GPU"], "1")
+        XCTAssertEqual(command.env["WINE_CS_GL_BATCH"], "1")
+        XCTAssertEqual(command.env["WINE_CS_GL_STREAM"], "1")
         XCTAssertNil(command.env["SSH_AUTH_SOCK"])
         XCTAssertFalse(command.args.contains("-applaunch"))
     }

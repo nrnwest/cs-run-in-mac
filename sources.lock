@@ -23,6 +23,27 @@
         "source_file_sha256": "8e4a50f83b61ff8767d47aa99219583bd72901773458d618ddb56347b2e90ed8",
         "license": "LGPL-2.1-or-later",
         "sha256": "ae539027282d5d13ecc64baac780f9ff5c00f151bdd07e5909bcca7fee9e55b7"
+      },
+      {
+        "file": "0003-opengl32-batch.patch",
+        "commit": "ca68e35d4051dba1a7974982dfd93d2a9a1856df",
+        "origin": "CS Mac, patches/experimental",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "257851f144a3b882e3d988264704a63311c76b92b9b74cc410c0ee8f57d6592e"
+      },
+      {
+        "file": "0004-opengl32-frame-timing.patch",
+        "commit": "ca68e35d4051dba1a7974982dfd93d2a9a1856df",
+        "origin": "CS Mac, patches/experimental",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "d27e4d9f8d5899a6ae8d66cafd7d4291534a989dafe8a2ccb7b25f70d8acba35"
+      },
+      {
+        "file": "0005-opengl32-stream.patch",
+        "commit": "ca68e35d4051dba1a7974982dfd93d2a9a1856df",
+        "origin": "CS Mac, patches/experimental",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "25f23112044f5e4e80530bf34ac01e4f1696a35d5bef5ddf9201b65f322e2e59"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",
@@ -39,7 +60,11 @@
       "--with-freetype",
       "--with-gnutls"
     ],
-    "archive": "sources/wine-11.0.tar.xz"
+    "archive": "sources/wine-11.0.tar.xz",
+    "opengl32_i386_flags": [
+      "-msse2",
+      "-mfpmath=sse"
+    ]
   },
   "freetype": {
     "tag": "VER-2-14-3",

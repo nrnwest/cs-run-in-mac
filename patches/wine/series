@@ -1,2 +1,5 @@
 0001-steam-webhelper.patch
 0002-wow64cpu-rosetta.patch
+0003-opengl32-batch.patch
+0004-opengl32-frame-timing.patch
+0005-opengl32-stream.patch

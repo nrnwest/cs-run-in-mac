@@ -51,6 +51,8 @@ struct CommandBuilder {
         env["WINEPREFIX"] = prefix.path
         env["WINEDEBUG"] = "-all"
         env["WINE_CS_STEAM_GPU"] = "1"
+        env["WINE_CS_GL_BATCH"] = "1"
+        env["WINE_CS_GL_STREAM"] = "1"
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml,gameoverlayrenderer="
         return Command(executable: runtime.binary, args: args, env: env)
     }

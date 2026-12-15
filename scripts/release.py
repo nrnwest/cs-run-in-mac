@@ -18,7 +18,7 @@ else:
     import wine
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 TITLE = 'CS-Mac-' + VERSION
 LOCK = json.loads((ROOT / 'sources.lock').read_text())
 TOOLS = {spec['archive']: (spec['license'], spec['sha256']) for spec in LOCK['release_verifier']}
@@ -158,7 +158,7 @@ def bundle(build, tools, out):
     with (contents / 'Info.plist').open('wb') as info:
         plistlib.dump(dict(CFBundleName='CS Mac', CFBundleIdentifier='local.csmac.launcher',
                             CFBundleExecutable=binary.name, CFBundlePackageType='APPL',
-                            CFBundleShortVersionString=VERSION, CFBundleVersion='3',
+                            CFBundleShortVersionString=VERSION, CFBundleVersion='4',
                             LSMinimumSystemVersion='27.2', NSHighResolutionCapable=True), info)
     run('/usr/bin/swiftc', '-O', '-parse-as-library', '-module-cache-path', out / 'modules',
         *sorted((ROOT / 'launcher/Sources/CSMac').glob('*.swift')), '-o', binary)

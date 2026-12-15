@@ -38,6 +38,8 @@ process.executableURL = wine
 process.currentDirectoryURL = steam.deletingLastPathComponent()
 process.environment = environment.merging([
     "WINE_CS_STEAM_GPU": "1",
+    "WINE_CS_GL_BATCH": "1",
+    "WINE_CS_GL_STREAM": "1",
     "WINEDEBUG": "-all",
     "WINEPREFIX": prefix.path,
     "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="

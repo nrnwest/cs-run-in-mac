@@ -9,10 +9,14 @@ fi
 wine="$HOME/.cs-run-in-mac/current/build/wine"
 export WINEPREFIX="$HOME/.cs-run-in-mac/prefix"
 if [ ! -x "$wine" ]; then
-    wine="$HOME/wine-work/wine-dev-11-r2/build/wine"
+    wine="$HOME/wine-work/wine-current/bin/wine"
+    if [ ! -x "$wine" ]; then
+        wine="$HOME/wine-work/wine-dev-11-r2/build/wine"
+    fi
     export WINEPREFIX="$HOME/wine-work/steam-dev-11"
 fi
 export WINE_CS_STEAM_GPU=1
+export WINE_CS_GL_BATCH=1 WINE_CS_GL_STREAM=1
 export WINEDEBUG=-all
 export WINEDLLOVERRIDES='mscoree,mshtml,gameoverlayrenderer='
 exec "$wine" \

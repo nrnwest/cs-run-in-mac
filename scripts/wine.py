@@ -70,6 +70,17 @@ def fetch(root, spec):
     return archive
 
 
+def configure_gl(makefile, spec):
+    flags = spec.get('opengl32_i386_flags')
+    if not flags:
+        return
+    if flags != ['-msse2', '-mfpmath=sse']:
+        raise ValueError('Непідтримувані параметри OpenGL')
+    targets = 'dlls/opengl32/i386-windows/thunks.o dlls/opengl32/i386-windows/wgl.o'
+    with makefile.open('a') as output:
+        print(f"\n{targets}: i386_CFLAGS += {' '.join(flags)}", file=output)
+
+
 def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/wine',
           archive_root=None, portable=False):
     uid = os.geteuid()
@@ -146,6 +157,8 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
                 status = process.wait()
                 if status:
                     raise subprocess.CalledProcessError(status, command)
+            if command == configure:
+                configure_gl(work / 'Makefile', spec)
             if command == configure and gnutls is not None:
                 config = (work / 'include/config.h').read_text().splitlines()
                 soname = env['ac_cv_lib_soname_gnutls']
@@ -157,6 +170,8 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
                         raise ValueError(f'Wine configure не підтвердив {setting}')
     files = [work / 'loader/wine', work / 'server/wineserver',
              work / 'dlls/wow64cpu/x86_64-windows/wow64cpu.dll',
+             *work.glob('dlls/opengl32/*-windows/opengl32.dll'),
+             *work.glob('dlls/opengl32/opengl32.so'),
              *work.glob('dlls/kernelbase/*-windows/kernelbase.dll')]
     manifest = {
         'wine': spec, 'commands': commands,
