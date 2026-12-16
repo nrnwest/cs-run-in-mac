@@ -79,6 +79,13 @@
         "origin": "Локальна гілка Wine cs-mac/11.0",
         "license": "LGPL-2.1-or-later",
         "sha256": "6745f1f62e64b13667a6a8e6dc2b18989cba87d50389a598b91b3b3a11759b3b"
+      },
+      {
+        "file": "0011-opengl32-colors.patch",
+        "commit": "abaf594a9f5e05a22f95e254df3fc5499dd2f860",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "129991376b3a21861cea10372304028c6e34bfcf49df76ece65f0d060b020319"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",

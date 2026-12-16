@@ -22,7 +22,8 @@ from statistics import median
 
 with next(Path('prefix/drive_c').glob('CSMac-frames-*.csv')).open() as f:
     rows = list(csv.DictReader(f))
-assert len(rows) == 12
+assert len(rows) == 13
+assert 0 < int(rows[12]["indexed_draws"]) <= 26, rows[12]
 assert int(rows[11]["batches"]) <= 4, rows[11]
 assert int(rows[11].get("array_draws", 0)) == 1, rows[11]
 assert int(rows[10]["batches"]) <= 4, rows[10]

@@ -8,13 +8,13 @@ static int geometry_test(HDC dc)
     glDisable(GL_DITHER);
     glClearColor(0,0,0,1);
     static GLfloat normals[3 * 5000];
-    for (int k=0; k<12; k++) {
+    for (int k=0; k<13; k++) {
         if (k == 9) {
             glNormalPointer(GL_FLOAT,0,normals);
             glEnableClientState(GL_NORMAL_ARRAY);
         }
         if (k == 10) glDisableClientState(GL_NORMAL_ARRAY);
-        if (k == 8) glEnable(GL_CULL_FACE);
+        if (k == 8 || k == 12) glEnable(GL_CULL_FACE);
         else glDisable(GL_CULL_FACE);
         glClear(GL_COLOR_BUFFER_BIT);
         QueryPerformanceCounter(&start);
@@ -83,11 +83,13 @@ static int geometry_test(HDC dc)
             for (int i=0; i<6000; i++) {
                 glBegin(i%2 ? GL_TRIANGLE_STRIP : GL_TRIANGLE_FAN);
                 for (int j=0; j<5; j++) {
-                    if (k == 8) {
+                    if (k == 8 || k == 12) {
                         float x = ((i*11+j*7)%31)/16.f-1;
                         float y = ((i*5+j*j)%31)/16.f-1;
                         glTexCoord2f(x,y);
-                        glColor4f(x*.5f+.5f,y*.5f+.5f,.25f,1);
+                        if (k == 8) glColor4f(x*.5f+.5f,y*.5f+.5f,.25f,1);
+                        else if (j % 2) glColor4f(x*.5f+.5f,y*.5f+.5f,.25f,.5f);
+                        else glColor3f(x*.5f+.5f,y*.5f+.5f,.25f);
                         glVertex3f(x,y,0);
                     } else {
                         glTexCoord2f(0,0);
@@ -103,11 +105,12 @@ static int geometry_test(HDC dc)
         glReadPixels(0,0,32,32,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
         if (fwrite(pixels,1,sizeof(pixels),capture) != sizeof(pixels)) return 15;
         if (glGetError()!=GL_NO_ERROR) return 16;
-        if (k != 8 && (pixels[(2*32+2)*4+1]!=255 || pixels[(28*32+28)*4+1]!=0)) return 10;
+        if (k != 8 && k != 12 && (pixels[(2*32+2)*4+1]!=255 || pixels[(28*32+28)*4+1]!=0)) return 10;
         GLfloat color[4], tex[4];
         glGetFloatv(GL_CURRENT_COLOR, color);
         glGetFloatv(GL_CURRENT_TEXTURE_COORDS, tex);
-        if (k != 8 && (color[1] != 1 || color[0] != 0 || color[3] != 1 || (k != 10 && tex[0] != 0))) return 12;
+        if (k == 12 && color[3] != 1) return 20;
+        if (k != 8 && k != 12 && (color[1] != 1 || color[0] != 0 || color[3] != 1 || (k != 10 && tex[0] != 0))) return 12;
         if (glIsEnabled(GL_VERTEX_ARRAY) || glIsEnabled(GL_COLOR_ARRAY) ||
             glIsEnabled(GL_TEXTURE_COORD_ARRAY) || glIsEnabled(GL_NORMAL_ARRAY) != (k==9)) return 13;
         printf("%.3f\n", 1000.0*(end.QuadPart-start.QuadPart)/freq.QuadPart);
