@@ -1,0 +1,127 @@
+From 4abba53aec9aa63bab9eeffb299564a7b29e79cd Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 14:36:38 +0100
+Subject: [PATCH] =?UTF-8?q?ucrtbase:=20=D0=B7=D0=B0=D0=BF=D0=BE=D0=B2?=
+ =?UTF-8?q?=D0=BD=D1=8E=D0=B2=D0=B0=D1=82=D0=B8=20=D0=B1=D0=BB=D0=BE=D0=BA?=
+ =?UTF-8?q?=D0=B8=20=D0=B2=D1=96=D0=B4=20256=20=D0=B1=D0=B0=D0=B9=D1=82?=
+ =?UTF-8?q?=D1=96=D0=B2=20=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20SSE2=20=D1=83?=
+ =?UTF-8?q?=20hl.exe?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/msvcrt/math.c   | 12 ++++++------
+ dlls/msvcrt/string.c | 31 +++++++++++++++++++++++++++++++
+ 2 files changed, 37 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index cebfcf6..dc0f8b6 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -68,7 +68,7 @@ static MSVCRT_matherr_func MSVCRT_default_matherr_func = NULL;
+ BOOL sse2_supported;
+ static BOOL sse2_enabled;
+ #if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
+-static BOOL cs_trig_enabled;
++BOOL cs_hl32_enabled;
+ #endif
+ 
+ void msvcrt_init_math( void *module )
+@@ -80,7 +80,7 @@ void msvcrt_init_math( void *module )
+         WCHAR path[MAX_PATH], *name;
+         DWORD len = GetModuleFileNameW( NULL, path, ARRAY_SIZE(path) );
+         name = len && len < ARRAY_SIZE(path) ? wcsrchr( path, '\\' ) : NULL;
+-        cs_trig_enabled = name && !wcsicmp( name + 1, L"hl.exe" );
++        cs_hl32_enabled = name && !wcsicmp( name + 1, L"hl.exe" );
+     }
+ #endif
+ #if _MSVCR_VER <=71
+@@ -2393,7 +2393,7 @@ void __cdecl __libm_sse2_acos(void)
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+ #if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
+-    if (!cs_trig_enabled || !cs_acos( &d ))
++    if (!cs_hl32_enabled || !cs_acos( &d ))
+ #endif
+         d = acos( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+@@ -2561,7 +2561,7 @@ void __cdecl __libm_sse2_cos(void)
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+ #if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
+-    if (!cs_trig_enabled || !cs_trig( &d, TRUE ))
++    if (!cs_hl32_enabled || !cs_trig( &d, TRUE ))
+ #endif
+         d = cos( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+@@ -2677,7 +2677,7 @@ void __cdecl __libm_sse2_sin(void)
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+ #if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
+-    if (!cs_trig_enabled || !cs_trig( &d, FALSE ))
++    if (!cs_hl32_enabled || !cs_trig( &d, FALSE ))
+ #endif
+         d = sin( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+@@ -2726,7 +2726,7 @@ void __cdecl __libm_sse2_sqrt_precise(void)
+ 
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+ #if _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
+-    if (cs_trig_enabled)
++    if (cs_hl32_enabled)
+     {
+         UINT64 bits;
+         unsigned int mxcsr;
+diff --git a/dlls/msvcrt/string.c b/dlls/msvcrt/string.c
+index 6b4ffbf..ab35d84 100644
+--- a/dlls/msvcrt/string.c
++++ b/dlls/msvcrt/string.c
+@@ -3175,6 +3175,30 @@ void * __cdecl _memccpy(void *dst, const void *src, int c, size_t n)
+ }
+ 
+ 
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++extern BOOL cs_hl32_enabled;
++static __attribute__((target("sse2"),noinline)) void cs_fill( unsigned char *d, int c, size_t n )
++{
++    typedef unsigned int block __attribute__((vector_size(16),aligned(1),may_alias));
++    unsigned int u = 0x01010101u * (unsigned char)c;
++    block pattern = {u, u, u, u};
++    unsigned char *tail = d + n - 64;
++
++    while (d < tail)
++    {
++        *(block *)(d+0) = pattern;
++        *(block *)(d+16) = pattern;
++        *(block *)(d+32) = pattern;
++        *(block *)(d+48) = pattern;
++        d += 64;
++    }
++    *(block *)(tail+0) = pattern;
++    *(block *)(tail+16) = pattern;
++    *(block *)(tail+32) = pattern;
++    *(block *)(tail+48) = pattern;
++}
++#endif
++
+ static inline void memset_aligned_32(unsigned char *d, uint64_t v, size_t n)
+ {
+     unsigned char *end = d + n;
+@@ -3201,6 +3225,13 @@ void *__cdecl memset(void *dst, int c, size_t n)
+     unsigned char *d = (unsigned char *)dst;
+     size_t a = 0x20 - ((uintptr_t)d & 0x1f);
+ 
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (n >= 256 && cs_hl32_enabled)
++    {
++        cs_fill( d, c, n );
++        return dst;
++    }
++#endif
+     if (n >= 16)
+     {
+         *(unaligned_ui64 *)(d + 0) = v;
+-- 
+2.54.0 (Apple Git-157)
+

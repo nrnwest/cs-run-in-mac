@@ -1,0 +1,119 @@
+From 5462184bb4a1296e2b98588edc636b1ed50743f8 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 14:30:52 +0100
+Subject: [PATCH] =?UTF-8?q?ucrtbase:=20=D0=B2=D0=B1=D1=83=D0=B4=D1=83?=
+ =?UTF-8?q?=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BE=D0=B1=D1=87=D0=B8=D1=81=D0=BB?=
+ =?UTF-8?q?=D0=B5=D0=BD=D0=BD=D1=8F=20=D1=82=D0=B0=20=D0=BA=D0=BE=D0=BF?=
+ =?UTF-8?q?=D1=96=D1=97=20=D0=B1=D1=96=D1=82=D1=96=D0=B2=20i386=20=D1=83?=
+ =?UTF-8?q?=20=D1=84=D1=83=D0=BD=D0=BA=D1=86=D1=96=D1=97=20SSE2?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/msvcrt/math.c | 25 +++++++++++++++++--------
+ 1 file changed, 17 insertions(+), 8 deletions(-)
+
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index 4db48da..cebfcf6 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -2338,7 +2338,7 @@ void _safe_fprem1(void)
+  * ====================================================
+  */
+ /* Використовуємо формулу з libs/musl/src/math/acos.c для додатних аргументів. */
+-static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_acos( double *value )
++static inline __attribute__((target("sse2,fpmath=sse"),always_inline)) BOOL cs_acos( double *value )
+ {
+     static const double
+         pio2_hi = 1.57079632679489655800e+00,
+@@ -2357,7 +2357,7 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_acos( double
+     unsigned int mxcsr;
+     double x, z, p, q, r, s, df, c;
+ 
+-    memcpy( &bits, value, sizeof(bits) );
++    __builtin_memcpy( &bits, value, sizeof(bits) );
+     if (bits < 0x3e50000000000000ULL || bits >= 0x3ff0000000000000ULL) return FALSE;
+     __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
+     if ((mxcsr & 0x7f80) != 0x1f80) return FALSE;
+@@ -2372,9 +2372,9 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_acos( double
+     else
+     {
+         __asm__ ( "sqrtsd %1,%0" : "=x" (s) : "x" (z) );
+-        memcpy( &bits, &s, sizeof(bits) );
++        __builtin_memcpy( &bits, &s, sizeof(bits) );
+         bits &= 0xffffffff00000000ULL;
+-        memcpy( &df, &bits, sizeof(df) );
++        __builtin_memcpy( &df, &bits, sizeof(df) );
+         c = (z-df*df)/(s+df);
+         *value = 2*(df+(r*s+c));
+     }
+@@ -2385,6 +2385,9 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_acos( double
+ /***********************************************************************
+  *		__libm_sse2_acos   (MSVCRT.@)
+  */
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++__attribute__((target("sse2,fpmath=sse")))
++#endif
+ void __cdecl __libm_sse2_acos(void)
+ {
+     double d;
+@@ -2474,7 +2477,7 @@ void __cdecl __libm_sse2_atanf(void)
+  * ====================================================
+  */
+ /* Обчислюємо поліноми з libs/musl/src/math/__sin.c та __cos.c у регістрах SSE2. */
+-static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_trig( double *value, BOOL cosine )
++static inline __attribute__((target("sse2,fpmath=sse"),always_inline)) BOOL cs_trig( double *value, BOOL cosine )
+ {
+     static const double
+         S1 = -1.66666666666666324348e-01,
+@@ -2495,7 +2498,7 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_trig( double
+     double x, z, w, r, h, v, result, y = 0.0;
+     BOOL negative;
+ 
+-    memcpy( &bits, value, sizeof(bits) );
++    __builtin_memcpy( &bits, value, sizeof(bits) );
+     magnitude = bits & 0x7fffffffffffffffULL;
+     if (!magnitude)
+     {
+@@ -2506,7 +2509,7 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_trig( double
+     __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
+     if ((mxcsr & 0x7f80) != 0x1f80) return FALSE;
+     negative = !cosine && (bits >> 63);
+-    memcpy( &x, &magnitude, sizeof(x) );
++    __builtin_memcpy( &x, &magnitude, sizeof(x) );
+     if (magnitude > 0x3fe921fb54442d18ULL)
+     {
+         double high, low, diff;
+@@ -2550,6 +2553,9 @@ static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_trig( double
+ /***********************************************************************
+  *		__libm_sse2_cos   (MSVCRT.@)
+  */
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++__attribute__((target("sse2,fpmath=sse")))
++#endif
+ void __cdecl __libm_sse2_cos(void)
+ {
+     double d;
+@@ -2663,6 +2669,9 @@ void __cdecl __libm_sse2_powf(void)
+ /***********************************************************************
+  *		__libm_sse2_sin   (MSVCRT.@)
+  */
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++__attribute__((target("sse2,fpmath=sse")))
++#endif
+ void __cdecl __libm_sse2_sin(void)
+ {
+     double d;
+@@ -2721,7 +2730,7 @@ void __cdecl __libm_sse2_sqrt_precise(void)
+     {
+         UINT64 bits;
+         unsigned int mxcsr;
+-        memcpy( &bits, &d, sizeof(bits) );
++        __builtin_memcpy( &bits, &d, sizeof(bits) );
+         __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
+         if ((mxcsr & 0x7f80) == 0x1f80 && bits >= 0x0010000000000000ULL && bits < 0x7ff0000000000000ULL)
+         {
+-- 
+2.54.0 (Apple Git-157)
+

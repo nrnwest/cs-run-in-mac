@@ -1,0 +1,98 @@
+From e82c05d86b28bbab03cc2607b7616015082a3603 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 14:25:14 +0100
+Subject: [PATCH] =?UTF-8?q?ucrtbase:=20=D0=BE=D0=B1=D1=87=D0=B8=D1=81?=
+ =?UTF-8?q?=D0=BB=D1=8E=D0=B2=D0=B0=D1=82=D0=B8=20acos=20=D1=87=D0=B5?=
+ =?UTF-8?q?=D1=80=D0=B5=D0=B7=20SSE2=20=D0=B4=D0=BB=D1=8F=20=D0=B4=D0=BE?=
+ =?UTF-8?q?=D0=B4=D0=B0=D1=82=D0=BD=D0=B8=D1=85=20=D0=B0=D1=80=D0=B3=D1=83?=
+ =?UTF-8?q?=D0=BC=D0=B5=D0=BD=D1=82=D1=96=D0=B2=20hl.exe?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/msvcrt/math.c | 61 +++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 60 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index 8572885..c3e23bb 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -2326,6 +2326,62 @@ void _safe_fprem1(void)
+   TRACE("(): stub\n");
+ }
+ 
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++/*
++ * ====================================================
++ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
++ *
++ * Developed at SunSoft, a Sun Microsystems, Inc. business.
++ * Permission to use, copy, modify, and distribute this
++ * software is freely granted, provided that this notice
++ * is preserved.
++ * ====================================================
++ */
++/* Використовуємо формулу з libs/musl/src/math/acos.c для додатних аргументів. */
++static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_acos( double *value )
++{
++    static const double
++        pio2_hi = 1.57079632679489655800e+00,
++        pio2_lo = 6.12323399573676603587e-17,
++        pS0 =  1.66666666666666657415e-01,
++        pS1 = -3.25565818622400915405e-01,
++        pS2 =  2.01212532134862925881e-01,
++        pS3 = -4.00555345006794114027e-02,
++        pS4 =  7.91534994289814532176e-04,
++        pS5 =  3.47933107596021167570e-05,
++        qS1 = -2.40339491173441421878e+00,
++        qS2 =  2.02094576023350569471e+00,
++        qS3 = -6.88283971605453293030e-01,
++        qS4 =  7.70381505559019352791e-02;
++    UINT64 bits;
++    unsigned int mxcsr;
++    double x, z, p, q, r, s, df, c;
++
++    memcpy( &bits, value, sizeof(bits) );
++    if (bits < 0x3e50000000000000ULL || bits >= 0x3ff0000000000000ULL) return FALSE;
++    __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
++    if ((mxcsr & 0x7f80) != 0x1f80) return FALSE;
++
++    x = *value;
++    z = x < 0.5 ? x*x : (1.0-x)*0.5;
++    p = z*(pS0+z*(pS1+z*(pS2+z*(pS3+z*(pS4+z*pS5)))));
++    q = 1.0+z*(qS1+z*(qS2+z*(qS3+z*qS4)));
++    r = p/q;
++    if (x < 0.5)
++        *value = pio2_hi - (x - (pio2_lo-x*r));
++    else
++    {
++        __asm__ ( "sqrtsd %1,%0" : "=x" (s) : "x" (z) );
++        memcpy( &bits, &s, sizeof(bits) );
++        bits &= 0xffffffff00000000ULL;
++        memcpy( &df, &bits, sizeof(df) );
++        c = (z-df*df)/(s+df);
++        *value = 2*(df+(r*s+c));
++    }
++    return TRUE;
++}
++#endif
++
+ /***********************************************************************
+  *		__libm_sse2_acos   (MSVCRT.@)
+  */
+@@ -2333,7 +2389,10 @@ void __cdecl __libm_sse2_acos(void)
+ {
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+-    d = acos( d );
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (!cs_trig_enabled || !cs_acos( &d ))
++#endif
++        d = acos( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+
