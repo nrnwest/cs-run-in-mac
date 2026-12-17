@@ -1,0 +1,95 @@
+From c8cfa1f4b28e298ad46b6d02f3546b1529a3faa8 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Wed, 16 Dec 2026 21:18:37 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D1=80=D0=BE=D0=BF=D1=83?=
+ =?UTF-8?q?=D1=81=D0=BA=D0=B0=D1=82=D0=B8=20=D1=81=D1=83=D1=81=D1=96=D0=B4?=
+ =?UTF-8?q?=D0=BD=D1=96=20=D0=BF=D0=BE=D0=B2=D1=82=D0=BE=D1=80=D0=B8=20?=
+ =?UTF-8?q?=D0=BC=D0=B0=D1=81=D0=BA=D0=B8=20=D0=B3=D0=BB=D0=B8=D0=B1=D0=B8?=
+ =?UTF-8?q?=D0=BD=D0=B8=20=D1=82=D0=B0=20=D1=80=D0=B5=D0=B6=D0=B8=D0=BC?=
+ =?UTF-8?q?=D1=96=D0=B2=20=D0=B7=D0=BC=D1=96=D1=88=D1=83=D0=B2=D0=B0=D0=BD?=
+ =?UTF-8?q?=D0=BD=D1=8F?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h |  2 +-
+ dlls/opengl32/unix_wgl.c | 18 ++++++++++++++++++
+ dlls/opengl32/wgl.c      |  9 +++++----
+ 3 files changed, 24 insertions(+), 5 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index 8faa6c0..651c4e9 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -19,7 +19,7 @@ struct cs_batch
+     BOOL resume, timing;
+     UINT direct_attrs, indexed_draws;
+     BOOL indexed;
+-    UINT limit, array_checks;
++    UINT limit, array_checks, state_skips;
+     UINT64 checked_context;
+ };
+ 
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 125cbdf..a6961ff 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3141,6 +3141,24 @@ NTSTATUS cs_submit( void *args )
+             GLfloat value[4];
+             switch (code)
+             {
++            case unix_glDepthMask:
++            case unix_glBlendFunc:
++                if (i + 1 < count && cmd[1].code == code)
++                {
++                    if (code == unix_glDepthMask)
++                    {
++                        if (*(const GLboolean *)cmd->data != *(const GLboolean *)cmd[1].data) break;
++                    }
++                    else
++                    {
++                        if (!((cmd->data[0] == GL_ONE && cmd->data[1] == GL_ZERO) ||
++                              (cmd->data[0] == GL_SRC_ALPHA && cmd->data[1] == GL_ONE_MINUS_SRC_ALPHA))) break;
++                        if (memcmp( cmd->data, cmd[1].data, 2 * sizeof(UINT) )) break;
++                    }
++                    if (batch->timing) batch->state_skips++;
++                    continue;
++                }
++                break;
+             case CS_VERTEX_RGB:
+             case CS_VERTEX_RGBA:
+             {
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 3c153a7..00b3f24 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1750,12 +1750,13 @@ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+-                    batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0 );
+-    if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = 0;
++                    batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0,
++                    batch ? batch->state_skips : 0 );
++    if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = batch->state_skips = 0;
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->last = end;
+     m->calls = m->batches = m->array_draws = m->sync = 0;
+-- 
+2.54.0 (Apple Git-157)
+

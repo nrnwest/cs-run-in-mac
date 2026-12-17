@@ -86,6 +86,48 @@
         "origin": "Локальна гілка Wine cs-mac/11.0",
         "license": "LGPL-2.1-or-later",
         "sha256": "129991376b3a21861cea10372304028c6e34bfcf49df76ece65f0d060b020319"
+      },
+      {
+        "file": "0012-opengl32-short-groups.patch",
+        "commit": "be7825ee84205181c339bc8d85b0dc0ba173dc70",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "94ee7ccf6006f6159149b5dff9319268684bc4fc53f458778320dbbac0f9c473"
+      },
+      {
+        "file": "0013-opengl32-compact.patch",
+        "commit": "a8f0e46896b4e25e4752b7637a74ae08a894998a",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "0811ec2a16171ddaa65db92848ec81e13cb56a1d68c988285141d395322d11da"
+      },
+      {
+        "file": "0014-opengl32-vertices.patch",
+        "commit": "6f106b5ee63305f5eb723b966e6792a2e4db69fc",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "4cd98e5ac7cf144a4a3c265e8a711c17391a6790d2e8e9215b64795030525e71"
+      },
+      {
+        "file": "0015-opengl32-array-cache.patch",
+        "commit": "7675234b97eed8edb00a35b2f26957310c8f6824",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "f6d13454546e5e3e9c8f4bd4b3811abaa267a93c6612e8c2016044dc7bc6cf55"
+      },
+      {
+        "file": "0016-opengl32-state-repeats.patch",
+        "commit": "c8cfa1f4b28e298ad46b6d02f3546b1529a3faa8",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "5af1349aedd8945bb5479d8204651b0ad7114b28d1d987d943f80a6c1e9b6842"
+      },
+      {
+        "file": "0017-opengl32-vertex-stride.patch",
+        "commit": "78d0282fb7bf9227842f794b4990386cc75d9b1f",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "975c13f63f9ff13ac86dd4247eb5bba2ebe98ea4b56c21a1f98d9b9ae1925f42"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",

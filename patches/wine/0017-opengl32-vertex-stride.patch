@@ -1,0 +1,112 @@
+From 78d0282fb7bf9227842f794b4990386cc75d9b1f Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Wed, 16 Dec 2026 21:32:41 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=A7=D0=B8=D1=82=D0=B0=D1=82?=
+ =?UTF-8?q?=D0=B8=20=D0=B2=D0=B5=D1=80=D1=88=D0=B8=D0=BD=D0=B8=20=D0=B7=20?=
+ =?UTF-8?q?=D0=BF=D0=B0=D0=BA=D0=B5=D1=82=D0=B0=20=D1=96=20=D1=80=D0=B5?=
+ =?UTF-8?q?=D0=B7=D0=B5=D1=80=D0=B2=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D1=96?=
+ =?UTF-8?q?=D0=BD=D0=B4=D0=B5=D0=BA=D1=81=D0=B8=20=D0=BB=D0=B8=D1=88=D0=B5?=
+ =?UTF-8?q?=20=D0=B4=D0=BB=D1=8F=20=D1=81=D1=83=D0=BC=D1=96=D1=81=D0=BD?=
+ =?UTF-8?q?=D0=B8=D1=85=20=D0=B3=D1=80=D1=83=D0=BF?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/unix_wgl.c | 49 +++++++++++++++++++++++-----------------
+ 1 file changed, 28 insertions(+), 21 deletions(-)
+
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index a6961ff..315b123 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3050,24 +3050,39 @@ static BOOL cs_three_groups( const struct cs_command *cmd, UINT count, UINT *ski
+     return TRUE;
+ }
+ 
++static DECLSPEC_NOINLINE UINT cs_draw_indexed( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count );
++
+ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count,
+                            BOOL *checked, BOOL *enabled, UINT *skip, struct cs_batch *batch )
+ {
+-    struct cs_vertex vertices[CS_GROUP_CAPACITY / 2];
+-    GLushort indices[3 * CS_GROUP_CAPACITY / 2];
+-    UINT end = 0, n = 0, used = 0, groups = 0;
+-    const struct cs_vertex *last;
+-
+     if (!cs_three_groups( cmd, count, skip )) return 0;
++    if (!*checked)
++    {
++        *checked = TRUE;
++        if (batch->timing) batch->array_checks++;
++        *enabled = cs_arrays_available( gl );
++        if (!*enabled) return 0;
++    }
++    return cs_draw_indexed( gl, cmd, count );
++}
+ 
++static DECLSPEC_NOINLINE UINT cs_draw_indexed( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count )
++{
++    const BYTE *base = (const BYTE *)(cmd + 1) + sizeof(UINT);
++    const GLsizei stride = 2 * sizeof(*cmd);
++    GLushort indices[3 * CS_GROUP_CAPACITY / 2];
++    UINT end = 0, used = 0, groups = 0;
++    struct cs_vertex last;
++
++    C_ASSERT( sizeof(struct cs_vertex) + sizeof(UINT) == 2 * sizeof(struct cs_command) );
+     /* Об'єднуємо лише цілі смуги та віяла з однаковим форматом вершин. */
+     while (end < count && cmd[end].code == unix_glBegin)
+     {
+-        UINT mode = cmd[end].data[0], start = n, i = end + 1, saved = used;
++        /* Пропускаємо пару glEnd і glBegin між сусідніми примітивами. */
++        UINT mode = cmd[end].data[0], start = end / 2, n = start, i = end + 1, saved = used;
+         if (mode != GL_TRIANGLE_STRIP && mode != GL_TRIANGLE_FAN) break;
+         while (i + 1 < count && cmd[i].code >= CS_VERTEX_RGB)
+         {
+-            memcpy( vertices + n, (const BYTE *)(cmd + i) + sizeof(UINT), sizeof(*vertices) );
+             if (n >= start + 2)
+             {
+                 BOOL odd = mode == GL_TRIANGLE_STRIP && ((n - start) & 1);
+@@ -3080,7 +3095,6 @@ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_comman
+         }
+         if (i == count || cmd[i].code != unix_glEnd || n - start < 3)
+         {
+-            n = start;
+             used = saved;
+             break;
+         }
+@@ -3088,25 +3102,18 @@ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_comman
+         groups++;
+     }
+     if (groups < 3) return 0;
+-    if (!*checked)
+-    {
+-        *checked = TRUE;
+-        if (batch->timing) batch->array_checks++;
+-        *enabled = cs_arrays_available( gl );
+-        if (!*enabled) return 0;
+-    }
+     gl->p_glPushClientAttrib( GL_CLIENT_VERTEX_ARRAY_BIT );
+-    gl->p_glVertexPointer( 3, GL_FLOAT, sizeof(*vertices), vertices->pos );
+-    gl->p_glColorPointer( 4, GL_FLOAT, sizeof(*vertices), vertices->color );
+-    gl->p_glTexCoordPointer( 2, GL_FLOAT, sizeof(*vertices), vertices->tex );
++    gl->p_glVertexPointer( 3, GL_FLOAT, stride, base + offsetof(struct cs_vertex, pos) );
++    gl->p_glColorPointer( 4, GL_FLOAT, stride, base + offsetof(struct cs_vertex, color) );
++    gl->p_glTexCoordPointer( 2, GL_FLOAT, stride, base + offsetof(struct cs_vertex, tex) );
+     gl->p_glEnableClientState( GL_VERTEX_ARRAY );
+     gl->p_glEnableClientState( GL_COLOR_ARRAY );
+     gl->p_glEnableClientState( GL_TEXTURE_COORD_ARRAY );
+     gl->p_glDrawElements( GL_TRIANGLES, used, GL_UNSIGNED_SHORT, indices );
+     gl->p_glPopClientAttrib();
+-    last = vertices + n - 1;
+-    gl->p_glColor4f( last->color[0], last->color[1], last->color[2], last->color[3] );
+-    gl->p_glTexCoord2f( last->tex[0], last->tex[1] );
++    memcpy( &last, (const BYTE *)(cmd + end - 3) + sizeof(UINT), sizeof(last) );
++    gl->p_glColor4f( last.color[0], last.color[1], last.color[2], last.color[3] );
++    gl->p_glTexCoord2f( last.tex[0], last.tex[1] );
+     return end;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

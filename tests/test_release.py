@@ -14,7 +14,7 @@ class ReleaseTests(unittest.TestCase):
         from scripts.patches import verified_series
         spec = json.loads((ROOT / 'sources.lock').read_text())['wine']
         patches = verified_series(ROOT / 'patches/wine', spec['patches'])
-        self.assertEqual([name[:4] for name, _ in patches], ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011'])
+        self.assertEqual([name[:4] for name, _ in patches], ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017'])
         with tempfile.TemporaryDirectory() as tmp:
             makefile = Path(tmp) / 'Makefile'
             makefile.write_text('i386_CFLAGS = -g -O2\n')
@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.0.5')
+        self.assertEqual(release.VERSION, '1.0.6')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_dock_lifecycle(self):

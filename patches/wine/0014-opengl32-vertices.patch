@@ -1,0 +1,151 @@
+From 6f106b5ee63305f5eb723b966e6792a2e4db69fc Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Wed, 16 Dec 2026 21:15:05 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=A1=D1=84=D0=BE=D1=80=D0=BC?=
+ =?UTF-8?q?=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D0=B2=D0=B5=D1=80=D1=88=D0=B8?=
+ =?UTF-8?q?=D0=BD=D1=83=20=D0=B7=20UV,=20XYZ=20=D1=96=20=D0=BA=D0=BE=D0=BB?=
+ =?UTF-8?q?=D1=8C=D0=BE=D1=80=D1=83=20=D1=83=20=D0=B4=D0=B2=D0=BE=D1=85=20?=
+ =?UTF-8?q?=D0=B7=D0=B0=D0=BF=D0=B8=D1=81=D0=B0=D1=85?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h |  2 ++
+ dlls/opengl32/private.h  | 14 +++++++++++++
+ dlls/opengl32/unix_wgl.c | 45 +++++++++++++++++++++-------------------
+ 3 files changed, 40 insertions(+), 21 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index 1428293..a61a79e 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -2,6 +2,8 @@
+ #define CS_BATCH_H
+ 
+ #define CS_GROUP_CAPACITY 4096
++#define CS_VERTEX_RGB  0xfffffffeu
++#define CS_VERTEX_RGBA 0xffffffffu
+ 
+ struct cs_command
+ {
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index e8db575..69ae240 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -70,6 +70,20 @@ static inline NTSTATUS cs_fast( unsigned int code, void *args )
+         return cs_dispatch( code, args );
+ 
+     cmd = &batch->commands[batch->count];
++    if ((code == unix_glVertex3f || code == unix_glVertex3fv) && batch->indexed && batch->count >= 2 &&
++        cmd[-2].code == unix_glTexCoord2f && (cmd[-1].code == unix_glColor3f || cmd[-1].code == unix_glColor4f) &&
++        (batch->count < 3 || cmd[-3].code < CS_VERTEX_RGB))
++    {
++        const void *pos = code == unix_glVertex3fv ? (const void *)((struct glVertex3fv_params *)args)->v
++                                                    : (const BYTE *)args + sizeof(UINT);
++        /* Два записи містять тег, UV, XYZ та RGBA. */
++        cmd[-2].code = cmd[-1].code == unix_glColor3f ? CS_VERTEX_RGB : CS_VERTEX_RGBA;
++        if (cmd[-2].code == CS_VERTEX_RGB) cmd[-1].data[3] = 0x3f800000;
++        memcpy( cmd[-2].data + 2, pos, 2 * sizeof(UINT) );
++        memcpy( &cmd[-1].code, (const BYTE *)pos + 2 * sizeof(UINT), sizeof(UINT) );
++        if ((m = teb->glReserved1[7])) m->calls++;
++        return STATUS_SUCCESS;
++    }
+     cmd->code = code;
+     switch (code)
+     {
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 65b9f40..ed9e991 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3005,7 +3005,7 @@ NTSTATUS wow64_get_pixel_formats( void *args )
+ #ifdef _WIN64
+ struct cs_vertex
+ {
+-    GLfloat tex[2], color[4], pos[3];
++    GLfloat tex[2], pos[3], color[4];
+ };
+ 
+ static BOOL cs_arrays_available( const struct opengl_funcs *gl )
+@@ -3043,10 +3043,8 @@ static BOOL cs_three_groups( const struct cs_command *cmd, UINT count, UINT *ski
+         if (i >= count || cmd[i].code != unix_glBegin ||
+             (cmd[i].data[0] != GL_TRIANGLE_STRIP && cmd[i].data[0] != GL_TRIANGLE_FAN)) return FALSE;
+         start = ++i;
+-        while (i + 2 < count && cmd[i].code == unix_glTexCoord2f &&
+-               (cmd[i+1].code == unix_glColor3f || cmd[i+1].code == unix_glColor4f) &&
+-               cmd[i+2].code == unix_glVertex3f) i += 3;
+-        if (i >= count || cmd[i].code != unix_glEnd || i - start < 9) return FALSE;
++        while (i + 1 < count && cmd[i].code >= CS_VERTEX_RGB) i += 2;
++        if (i >= count || cmd[i].code != unix_glEnd || i - start < 6) return FALSE;
+         *skip = ++i;
+     }
+     return TRUE;
+@@ -3055,8 +3053,8 @@ static BOOL cs_three_groups( const struct cs_command *cmd, UINT count, UINT *ski
+ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count,
+                            BOOL *checked, BOOL *enabled, UINT *skip )
+ {
+-    struct cs_vertex vertices[CS_GROUP_CAPACITY / 3];
+-    GLushort indices[CS_GROUP_CAPACITY];
++    struct cs_vertex vertices[CS_GROUP_CAPACITY / 2];
++    GLushort indices[3 * CS_GROUP_CAPACITY / 2];
+     UINT end = 0, n = 0, used = 0, groups = 0;
+     const struct cs_vertex *last;
+ 
+@@ -3067,20 +3065,9 @@ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_comman
+     {
+         UINT mode = cmd[end].data[0], start = n, i = end + 1, saved = used;
+         if (mode != GL_TRIANGLE_STRIP && mode != GL_TRIANGLE_FAN) break;
+-        while (i + 2 < count && cmd[i].code == unix_glTexCoord2f &&
+-               (cmd[i+1].code == unix_glColor4f || cmd[i+1].code == unix_glColor3f) &&
+-               cmd[i+2].code == unix_glVertex3f)
++        while (i + 1 < count && cmd[i].code >= CS_VERTEX_RGB)
+         {
+-            struct cs_vertex *v = vertices + n;
+-            memcpy( v->tex, cmd[i].data, sizeof(v->tex) );
+-            if (cmd[i+1].code == unix_glColor4f)
+-                memcpy( v->color, cmd[i+1].data, sizeof(v->color) );
+-            else
+-            {
+-                memcpy( v->color, cmd[i+1].data, 3 * sizeof(GLfloat) );
+-                v->color[3] = 1.0f;
+-            }
+-            memcpy( v->pos, cmd[i+2].data, sizeof(v->pos) );
++            memcpy( vertices + n, (const BYTE *)(cmd + i) + sizeof(UINT), sizeof(*vertices) );
+             if (n >= start + 2)
+             {
+                 BOOL odd = mode == GL_TRIANGLE_STRIP && ((n - start) & 1);
+@@ -3089,7 +3076,7 @@ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_comman
+                 indices[used++] = n;
+             }
+             n++;
+-            i += 3;
++            i += 2;
+         }
+         if (i == count || cmd[i].code != unix_glEnd || n - start < 3)
+         {
+@@ -3149,6 +3136,22 @@ NTSTATUS cs_submit( void *args )
+             GLfloat value[4];
+             switch (code)
+             {
++            case CS_VERTEX_RGB:
++            case CS_VERTEX_RGBA:
++            {
++                struct cs_vertex v;
++                if (i + 1 >= count) return STATUS_INVALID_PARAMETER;
++                if (!funcs->p_glTexCoord2f || !funcs->p_glVertex3f ||
++                    !funcs->p_glColor3f || !funcs->p_glColor4f) return STATUS_NOT_IMPLEMENTED;
++                memcpy( &v, (const BYTE *)cmd + sizeof(UINT), sizeof(v) );
++                funcs->p_glTexCoord2f( v.tex[0], v.tex[1] );
++                if (code == CS_VERTEX_RGB) funcs->p_glColor3f( v.color[0], v.color[1], v.color[2] );
++                else funcs->p_glColor4f( v.color[0], v.color[1], v.color[2], v.color[3] );
++                funcs->p_glVertex3f( v.pos[0], v.pos[1], v.pos[2] );
++                if (batch->timing) batch->direct_attrs++;
++                i++;
++                continue;
++            }
+             case unix_glBegin:
+                 if (indexed && i >= next_group)
+                 {
+-- 
+2.54.0 (Apple Git-157)
+

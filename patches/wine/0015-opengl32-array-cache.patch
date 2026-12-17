@@ -1,0 +1,154 @@
+From 7675234b97eed8edb00a35b2f26957310c8f6824 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Wed, 16 Dec 2026 21:17:23 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D0=BE=D0=B2=D1=82=D0=BE?=
+ =?UTF-8?q?=D1=80=D0=BD=D0=BE=20=D0=B2=D0=B8=D0=BA=D0=BE=D1=80=D0=B8=D1=81?=
+ =?UTF-8?q?=D1=82=D0=B0=D1=82=D0=B8=20=D0=BF=D0=B5=D1=80=D0=B5=D0=B2=D1=96?=
+ =?UTF-8?q?=D1=80=D0=BA=D1=83=20=D0=BC=D0=B0=D1=81=D0=B8=D0=B2=D1=96=D0=B2?=
+ =?UTF-8?q?=20=D1=83=20=D0=BD=D0=B5=D0=BF=D0=B5=D1=80=D0=B5=D1=80=D0=B2?=
+ =?UTF-8?q?=D0=BD=D0=BE=D0=BC=D1=83=20=D0=BF=D0=BE=D1=82=D0=BE=D1=86=D1=96?=
+ =?UTF-8?q?=20=D0=BA=D0=BE=D0=BD=D1=82=D0=B5=D0=BA=D1=81=D1=82=D1=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/cs_batch.h |  3 ++-
+ dlls/opengl32/unix_wgl.c | 10 ++++++++--
+ dlls/opengl32/wgl.c      | 18 ++++++++++++------
+ 3 files changed, 22 insertions(+), 9 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index a61a79e..8faa6c0 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -19,7 +19,8 @@ struct cs_batch
+     BOOL resume, timing;
+     UINT direct_attrs, indexed_draws;
+     BOOL indexed;
+-    UINT limit;
++    UINT limit, array_checks;
++    UINT64 checked_context;
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index ed9e991..125cbdf 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3051,7 +3051,7 @@ static BOOL cs_three_groups( const struct cs_command *cmd, UINT count, UINT *ski
+ }
+ 
+ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count,
+-                           BOOL *checked, BOOL *enabled, UINT *skip )
++                           BOOL *checked, BOOL *enabled, UINT *skip, struct cs_batch *batch )
+ {
+     struct cs_vertex vertices[CS_GROUP_CAPACITY / 2];
+     GLushort indices[3 * CS_GROUP_CAPACITY / 2];
+@@ -3091,6 +3091,7 @@ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_comman
+     if (!*checked)
+     {
+         *checked = TRUE;
++        if (batch->timing) batch->array_checks++;
+         *enabled = cs_arrays_available( gl );
+         if (!*enabled) return 0;
+     }
+@@ -3117,6 +3118,7 @@ NTSTATUS cs_submit( void *args )
+     struct cs_batch *batch = args;
+     UINT i, count = batch->count, next_group = 0;
+     BOOL indexed = batch->indexed, checked = FALSE;
++    UINT64 context = 0;
+     const struct opengl_funcs *funcs = NULL;
+     NTSTATUS status;
+ 
+@@ -3124,6 +3126,9 @@ NTSTATUS cs_submit( void *args )
+     if (batch->stream)
+     {
+         TEB *teb = get_teb64( batch->teb );
++        context = (UINT_PTR)teb->glCurrentRC;
++        checked = context && context == batch->checked_context;
++        batch->checked_context = 0;
+         funcs = teb->glTable;
+         set_context_attribute( teb, -1, NULL, 0 );
+     }
+@@ -3155,7 +3160,7 @@ NTSTATUS cs_submit( void *args )
+             case unix_glBegin:
+                 if (indexed && i >= next_group)
+                 {
+-                    UINT skip, consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed, &skip );
++                    UINT skip, consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed, &skip, batch );
+                     next_group = i + skip;
+                     if (consumed)
+                     {
+@@ -3270,6 +3275,7 @@ NTSTATUS cs_submit( void *args )
+             return STATUS_INVALID_PARAMETER;
+         }
+     }
++    if (checked && indexed) batch->checked_context = context;
+     return STATUS_SUCCESS;
+ #else
+     return STATUS_NOT_IMPLEMENTED;
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index ff6e403..3c153a7 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1744,18 +1744,18 @@ static struct cs_metrics *cs_start_metrics(void)
+ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ {
+     struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
+-    char line[160];
++    char line[224];
+     DWORD written, pid = 0;
+     int len;
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+-                    batch ? batch->indexed_draws : 0, m->array_draws );
+-    if (batch) batch->direct_attrs = batch->indexed_draws = 0;
++                    batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0 );
++    if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = 0;
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->last = end;
+     m->calls = m->batches = m->array_draws = m->sync = 0;
+@@ -1870,10 +1870,15 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         break;
+     flush:
+     default:
+-        if (!batch->count) return WINE_UNIX_CALL( code, args );
++        if (!batch->count)
++        {
++            batch->checked_context = 0;
++            return WINE_UNIX_CALL( code, args );
++        }
+         if (m) m->batches++;
+         status = WINE_UNIX_CALL( unix_cs_batch, batch );
+         batch->count = 0;
++        batch->checked_context = 0;
+         if (status) return status;
+         return WINE_UNIX_CALL( code, args );
+     }
+@@ -1884,6 +1889,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     status = WINE_UNIX_CALL( unix_cs_batch, batch );
+     batch->count = 0;
+     batch->resume = cs_stream && !status && code != unix_glDrawArrays;
++    if (!batch->resume) batch->checked_context = 0;
+     return status;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

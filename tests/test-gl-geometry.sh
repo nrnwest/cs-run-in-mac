@@ -35,3 +35,4 @@ assert int(rows[0].get("indexed_draws", -1)) == 0, rows[0]
 assert all(0 < int(r["indexed_draws"]) < 300 for r in rows[1:9]), rows[1]
 assert max(int(r["indexed_draws"]) for r in rows[1:9]) <= 26, rows[1]
 PY
+python3 -I -B "$src/check-gl-counters.py" "$WINEPREFIX"/drive_c/CSMac-frames-*.csv

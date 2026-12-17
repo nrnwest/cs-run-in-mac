@@ -9,3 +9,9 @@
 0009-opengl32-state.patch
 0010-opengl32-matrix.patch
 0011-opengl32-colors.patch
+0012-opengl32-short-groups.patch
+0013-opengl32-compact.patch
+0014-opengl32-vertices.patch
+0015-opengl32-array-cache.patch
+0016-opengl32-state-repeats.patch
+0017-opengl32-vertex-stride.patch

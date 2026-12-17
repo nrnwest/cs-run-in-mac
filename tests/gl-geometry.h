@@ -50,6 +50,8 @@ static int geometry_test(HDC dc)
                 GLubyte c[] = {0,255,0};
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_ONE,GL_ZERO);
+                glBlendFunc(GL_ONE,GL_ZERO);
+                glDepthMask(GL_FALSE);
                 glDepthMask(GL_FALSE);
                 glTexEnvf(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
                 glShadeModel(GL_SMOOTH);

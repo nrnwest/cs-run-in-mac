@@ -1,7 +1,9 @@
 #include <windows.h>
 #include <GL/gl.h>
 #include <stdio.h>
-#ifdef TEST_GEOMETRY
+#if defined(TEST_HEAVY)
+#include "gl-heavy.h"
+#elif defined(TEST_GEOMETRY)
 #include "gl-geometry.h"
 #endif
 int main(void)
@@ -34,7 +36,9 @@ int main(void)
         return 4;
     ShowWindow(window,SW_SHOWNOACTIVATE); UpdateWindow(window); Sleep(300); SwapBuffers(dc);
     glViewport(0,0,32,32);
-#ifdef TEST_GEOMETRY
+#if defined(TEST_HEAVY)
+    return heavy_test(dc);
+#elif defined(TEST_GEOMETRY)
     return geometry_test(dc);
 #endif
 #ifdef TEST_STREAM

@@ -1,0 +1,82 @@
+From be7825ee84205181c339bc8d85b0dc0ba173dc70 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Wed, 16 Dec 2026 21:13:33 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=9F=D0=B5=D1=80=D0=B5=D0=B2?=
+ =?UTF-8?q?=D1=96=D1=80=D0=B8=D1=82=D0=B8=20=D1=82=D1=80=D0=B8=20=D0=BF?=
+ =?UTF-8?q?=D1=80=D0=B8=D0=BC=D1=96=D1=82=D0=B8=D0=B2=D0=B8=20=D0=B4=D0=BE?=
+ =?UTF-8?q?=20=D0=BF=D0=BE=D0=B1=D1=83=D0=B4=D0=BE=D0=B2=D0=B8=20=D1=96?=
+ =?UTF-8?q?=D0=BD=D0=B4=D0=B5=D0=BA=D1=81=D1=96=D0=B2?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/unix_wgl.c | 30 ++++++++++++++++++++++++++----
+ 1 file changed, 26 insertions(+), 4 deletions(-)
+
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 47a202f..7569018 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3033,14 +3033,35 @@ static BOOL cs_arrays_available( const struct opengl_funcs *gl )
+     return TRUE;
+ }
+ 
++static BOOL cs_three_groups( const struct cs_command *cmd, UINT count, UINT *skip )
++{
++    UINT i = 0, group;
++    *skip = 0;
++    for (group = 0; group < 3; group++)
++    {
++        UINT start;
++        if (i >= count || cmd[i].code != unix_glBegin ||
++            (cmd[i].data[1] != GL_TRIANGLE_STRIP && cmd[i].data[1] != GL_TRIANGLE_FAN)) return FALSE;
++        start = ++i;
++        while (i + 2 < count && cmd[i].code == unix_glTexCoord2f &&
++               (cmd[i+1].code == unix_glColor3f || cmd[i+1].code == unix_glColor4f) &&
++               cmd[i+2].code == unix_glVertex3f) i += 3;
++        if (i >= count || cmd[i].code != unix_glEnd || i - start < 9) return FALSE;
++        *skip = ++i;
++    }
++    return TRUE;
++}
++
+ static UINT cs_draw_group( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count,
+-                           BOOL *checked, BOOL *enabled )
++                           BOOL *checked, BOOL *enabled, UINT *skip )
+ {
+     struct cs_vertex vertices[CS_GROUP_CAPACITY / 3];
+     GLushort indices[CS_GROUP_CAPACITY];
+     UINT end = 0, n = 0, used = 0, groups = 0;
+     const struct cs_vertex *last;
+ 
++    if (!cs_three_groups( cmd, count, skip )) return 0;
++
+     /* Об'єднуємо лише цілі смуги та віяла з однаковим форматом вершин. */
+     while (end < count && cmd[end].code == unix_glBegin)
+     {
+@@ -3107,7 +3128,7 @@ NTSTATUS cs_submit( void *args )
+ {
+ #ifdef _WIN64
+     struct cs_batch *batch = args;
+-    UINT i, count = batch->count;
++    UINT i, count = batch->count, next_group = 0;
+     BOOL indexed = batch->indexed, checked = FALSE;
+     const struct opengl_funcs *funcs = NULL;
+     NTSTATUS status;
+@@ -3129,9 +3150,10 @@ NTSTATUS cs_submit( void *args )
+             switch (code)
+             {
+             case unix_glBegin:
+-                if (indexed)
++                if (indexed && i >= next_group)
+                 {
+-                    UINT consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed );
++                    UINT skip, consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed, &skip );
++                    next_group = i + skip;
+                     if (consumed)
+                     {
+                         if (batch->timing) batch->indexed_draws++;
+-- 
+2.54.0 (Apple Git-157)
+
