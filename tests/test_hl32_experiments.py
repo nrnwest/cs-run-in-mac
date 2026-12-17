@@ -23,7 +23,11 @@ class Hl32Experiments(unittest.TestCase):
             '0001-acos.patch', '0002-zero.patch', '0003-inline.patch', '0004-fill.patch'])
         for entry, (_, data) in zip(entries, series):
             self.assertTrue(data.startswith(f"From {entry['commit']} ".encode()))
-            self.assertNotIn(entry['commit'], [e['commit'] for e in release])
+        shipped = verified_series(ROOT / 'patches/wine', release)
+        self.assertEqual([data for _, data in shipped[18:21]], [data for _, data in series[:3]])
+        self.assertEqual([e['commit'] for e in release[18:21]], [e['commit'] for e in entries[:3]])
+        self.assertNotIn(entries[3]['commit'], [e['commit'] for e in release])
+        self.assertNotIn(series[3][1], [data for _, data in shipped])
 
     def test_long_frames_in_saved_runs(self):
         import csv

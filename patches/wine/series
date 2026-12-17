@@ -16,3 +16,6 @@
 0016-opengl32-state-repeats.patch
 0017-opengl32-vertex-stride.patch
 0018-ucrtbase-sse2.patch
+0019-ucrtbase-acos.patch
+0020-ucrtbase-zero.patch
+0021-ucrtbase-inline.patch

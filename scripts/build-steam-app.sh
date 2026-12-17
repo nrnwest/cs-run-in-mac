@@ -13,8 +13,8 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.cs16.steam-wine</string>
   <key>CFBundleExecutable</key><string>SteamWine</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0.7</string>
-  <key>CFBundleVersion</key><string>8</string>
+  <key>CFBundleShortVersionString</key><string>1.0.8</string>
+  <key>CFBundleVersion</key><string>9</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

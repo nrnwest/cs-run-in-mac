@@ -135,6 +135,27 @@
         "origin": "Локальна гілка Wine cs-mac/11.0",
         "license": "LGPL-2.1-or-later",
         "sha256": "c75958bef628238d2c9171a43d8f2f715c92e2dba2f5318a15107b85f583ffff"
+      },
+      {
+        "file": "0019-ucrtbase-acos.patch",
+        "commit": "e82c05d86b28bbab03cc2607b7616015082a3603",
+        "origin": "Локальна гілка Wine experiment/hl32-acos",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "6247df42cb8c88a2dfd11c4d1018d353284c1bd56bb83138338907427610fe2d"
+      },
+      {
+        "file": "0020-ucrtbase-zero.patch",
+        "commit": "07d6223524d74defcf5a8683d9be8c0e67ab9778",
+        "origin": "Локальна гілка Wine experiment/hl32-acos",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "41e5f7ee1aaf0c29f5cc706e3c273a15002cdc4a880500f15d2f36c1dce2f6f0"
+      },
+      {
+        "file": "0021-ucrtbase-inline.patch",
+        "commit": "5462184bb4a1296e2b98588edc636b1ed50743f8",
+        "origin": "Локальна гілка Wine experiment/hl32-acos",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "33643db39929c9f0517a357d6e4a884f94b62fae10afafadfb3330c26b4afa71"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",

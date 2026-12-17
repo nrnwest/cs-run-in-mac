@@ -88,7 +88,7 @@ E. Контроль D → D дав RED. Виграш у двох більших 
 
 На Mac mini M4 Pro з macOS 27.2.1, Rosetta та GCC MinGW 16.2.0 використано Wine 11.0, інкрементальну збірку i386 з -O2 -g -fno-builtin. Для експериментів взято копії Wine 1.0.7 з єдиною заміною lib/wine/i386-windows/ucrtbase.dll. Тестова програма компілюється з -O2 -msse2 -mfpmath=sse. Ім’я hl.exe активує код Wine. Гра, Steam і їхній prefix для синтетичних тестів не потрібні.
 
-Порядок, коміти, ліцензії та SHA-256 записано у [sources.lock](../sources.lock) у секції experiment_hl32. Окрема [серія](../patches/experimental/hl32/series) має базу c4e8d7b після 0018. Для A застосувати 0001, B додає 0002, D додає 0003, E додає 0004. Відхилений проміжний C окремо до серії не входить. Контрольна 1.0.7 використовує тільки patches/wine/series.
+Порядок, коміти, ліцензії та SHA-256 записано у [sources.lock](../sources.lock) у секції experiment_hl32. Окрема [серія](../patches/experimental/hl32/series) має базу c4e8d7b після 0018. Для A застосувати 0001, B додає 0002, D додає 0003, E додає 0004. Відхилений проміжний C окремо до серії не входить. Для 1.0.7 потрібен тег v1.0.7. У 1.0.8 перші три зміни вже входять до patches/wine/series під номерами 0019–0021. Команди нижче відтворюють E з дерева 1.0.8. Для D пропустіть останній виклик subprocess.run та тест заповнення пам’яті.
 
 Спочатку виконайте з кореня проєкту в чистому окремому каталозі WORK. Не використовуйте каталог чинного Wine або prefix.
 
@@ -99,13 +99,14 @@ python3 -B -m unittest discover -s tests -p test_hl32_experiments.py
 export WORK=$(mktemp -d)
 tar -xf sources/wine-11.0.tar.xz -C "$WORK"
 python3 -B - <<'PY'
-import json, os, sys
+import json, os, subprocess, sys
 from pathlib import Path
-from scripts.patches import apply_series
+from scripts.patches import apply_series, verified_series
 lock = json.loads(Path('sources.lock').read_text())
 src = Path(os.environ['WORK']) / 'wine-11.0'
-for key, directory in [('wine', 'patches/wine'), ('experiment_hl32', 'patches/experimental/hl32')]:
-    apply_series(src, Path(directory), lock[key]['patches'], os.environ, sys.stdout)
+apply_series(src, Path('patches/wine'), lock['wine']['patches'], os.environ, sys.stdout)
+experimental = verified_series(Path('patches/experimental/hl32'), lock['experiment_hl32']['patches'])
+subprocess.run(['git', 'apply', '--whitespace=error', '-'], cwd=src, input=experimental[3][1], check=True)
 PY
 ```
 
@@ -241,3 +242,14 @@ done
 ```
 
 Бюджет 120 FPS залишається RED для всіх варіантів. Для наступної перевірки пріоритет має D в парному порівнянні зі зворотним порядком запуску. Онлайн та VAC не перевіряли. Після завершення процесів оригінальну UCRT відновлено й звірено побайтово з 1.0.7. Реліз і обидва ярлики залишено на 1.0.7.
+
+## Контроль для 1.0.8
+
+17 грудня 2026 року. Зворотний порядок D → A, той самий запис, параметри та методика з розділу [ігрового тесту](#ігровий-тест-a-d-e). Два запуски зі Steam та відновленням контрольної DLL тривали 154,35 с. Завантажені UCRT підтверджено за lsof та SHA-256. По 6611 кадрів рушія і 6500 кадрів у фокусі після пропуску 107 рядків. Вимірювали тестову DLL D з тих самих трьох патчів, які входять у 1.0.8.
+
+| Збірка | FPS рушія | 1% low | p95, мс | p99, мс | Понад 20 мс | FPS 2085–2221 | FPS 4413–4499 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [D, три патчі](../tests/fixtures/timedemo/108-repeat-d.csv) | 126,773 | 62,17 | 10,646 | 12,975 | 7 | 100,24 | 96,28 |
+| [A, 1.0.7](../tests/fixtures/timedemo/108-repeat-a.csv) | 117,445 | 57,58 | 12,467 | 14,503 | 6 | 79,86 | 78,08 |
+
+Приріст у повторі становить 7,9% за рушієм та 25,5% і 23,3% на складних ділянках. На другій ділянці 1% low знизився з 50,23 до 48,84 FPS. В обох парах D мав на один кадр понад 20 мс більше за контроль. Умови між сеансами відрізняються за швидкістю, тому порівнюємо тільки всередині пари. Бюджет стабільних 120 FPS залишається RED. Мережеву гру та VAC не перевіряли. Для повторного аналізу застосуйте check-timedemo.py до обох CSV з опціями --frames 6500 та окремо --mansion.
