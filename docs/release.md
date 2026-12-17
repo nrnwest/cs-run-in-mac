@@ -164,3 +164,15 @@ sh tests/test-handoff.sh "$HOME/Applications/CS Mac.app/Contents/Resources/runti
 - Контрольний DMG має SHA-256 `e61586bc3cf4de9e398fb7753c80027c80d97dbb27b879701d891752e2a15aef`.
 
 Обидва образи перевірено через hdiutil, звірено маніфести й підписи. Обидві збірки пройшли test-gl-stack.sh і test-gl-copy.sh. На Wine з першого пакета пройшли test-gl-geometry.sh, test-gl-stream.sh, test-gl-batch.sh і test-frame-timing.sh. Гру та Steam з готового релізу не запускали.
+
+## Відповідність комітів після виправлення авторства
+
+17 грудня 2026 року оновлено авторство в історії Git. Для кожної пари комітів перевірено ідентичність дерева файлів. У маніфестах і вихідних архівах опублікованих збірок залишаються початкові SHA. Для перевірки цих збірок використовуйте відповідність нижче.
+
+| Версія | Початковий SHA | Коміт із тим самим деревом |
+|---|---|---|
+| 1.0.0 | `b2d984c4bcd59fca56c3ba38da370cae948cb27c` | [`9528c86a8162`](https://github.com/nrnwest/cs-run-in-mac/commit/9528c86a81623d2403d6fca3d64bad32c2474b0d) |
+| 1.0.3 | `3e0724800b3021aa688b0736cacad4faf6f4df60` | [`3f84a8e2c608`](https://github.com/nrnwest/cs-run-in-mac/commit/3f84a8e2c60822a094635b090907ba26a53be786) |
+| 1.0.4 | `f0460b566f39356a81083aae1f9fca4b2795d68e` | [`85ab5fafb04c`](https://github.com/nrnwest/cs-run-in-mac/commit/85ab5fafb04cde266759ecfbbf3034a8d86a600b) |
+| 1.0.5 | `d8004bb2ab80ae4528951137082879bb15a51f39` | [`a2fcfd34a465`](https://github.com/nrnwest/cs-run-in-mac/commit/a2fcfd34a465f0fb65b5e28a25bdfc62813b941a) |
+| 1.0.6 | `beb1c9934e9dab26603f91f100b853b586dbb797` | [`e863920b1989`](https://github.com/nrnwest/cs-run-in-mac/commit/e863920b1989c6fdb360c604a999af3988a94d9b) |
