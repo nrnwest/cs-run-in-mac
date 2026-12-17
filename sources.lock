@@ -128,6 +128,13 @@
         "origin": "Локальна гілка Wine cs-mac/11.0",
         "license": "LGPL-2.1-or-later",
         "sha256": "975c13f63f9ff13ac86dd4247eb5bba2ebe98ea4b56c21a1f98d9b9ae1925f42"
+      },
+      {
+        "file": "0018-ucrtbase-sse2.patch",
+        "commit": "c4e8d7bc50d581bb1a0ecf11ceeba210944a16bd",
+        "origin": "Локальна гілка Wine cs-mac/11.0",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "c75958bef628238d2c9171a43d8f2f715c92e2dba2f5318a15107b85f583ffff"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",

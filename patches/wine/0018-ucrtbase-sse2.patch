@@ -1,0 +1,177 @@
+From c4e8d7bc50d581bb1a0ecf11ceeba210944a16bd Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 13:17:23 +0100
+Subject: [PATCH] =?UTF-8?q?ucrtbase:=20=D0=BE=D0=B1=D1=87=D0=B8=D1=81?=
+ =?UTF-8?q?=D0=BB=D1=8E=D0=B2=D0=B0=D1=82=D0=B8=20sin,=20cos=20=D1=82?=
+ =?UTF-8?q?=D0=B0=20sqrt=20=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20SSE2=20=D1=83?=
+ =?UTF-8?q?=2032-=D0=B1=D1=96=D1=82=D0=BD=D0=BE=D0=BC=D1=83=20hl.exe?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/msvcrt/math.c | 116 ++++++++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 114 insertions(+), 2 deletions(-)
+
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index 20f3b08..8572885 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -67,10 +67,22 @@ static MSVCRT_matherr_func MSVCRT_default_matherr_func = NULL;
+ 
+ BOOL sse2_supported;
+ static BOOL sse2_enabled;
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++static BOOL cs_trig_enabled;
++#endif
+ 
+ void msvcrt_init_math( void *module )
+ {
+     sse2_supported = IsProcessorFeaturePresent( PF_XMMI64_INSTRUCTIONS_AVAILABLE );
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (sse2_supported)
++    {
++        WCHAR path[MAX_PATH], *name;
++        DWORD len = GetModuleFileNameW( NULL, path, ARRAY_SIZE(path) );
++        name = len && len < ARRAY_SIZE(path) ? wcsrchr( path, '\\' ) : NULL;
++        cs_trig_enabled = name && !wcsicmp( name + 1, L"hl.exe" );
++    }
++#endif
+ #if _MSVCR_VER <=71
+     sse2_enabled = FALSE;
+ #else
+@@ -2391,6 +2403,86 @@ void __cdecl __libm_sse2_atanf(void)
+     __asm__ __volatile__( "movd %0,%%xmm0" : : "g" (f) );
+ }
+ 
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++/*
++ * ====================================================
++ * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
++ *
++ * Developed at SunSoft, a Sun Microsystems, Inc. business.
++ * Permission to use, copy, modify, and distribute this
++ * software is freely granted, provided that this notice
++ * is preserved.
++ * ====================================================
++ */
++/* Обчислюємо поліноми з libs/musl/src/math/__sin.c та __cos.c у регістрах SSE2. */
++static __attribute__((target("sse2,fpmath=sse"),noinline)) BOOL cs_trig( double *value, BOOL cosine )
++{
++    static const double
++        S1 = -1.66666666666666324348e-01,
++        S2 = 8.33333333332248946124e-03,
++        S3 = -1.98412698298579493134e-04,
++        S4 = 2.75573137070700676789e-06,
++        S5 = -2.50507602534068634195e-08,
++        S6 = 1.58969099521155010221e-10;
++    static const double
++        C1 = 4.16666666666666019037e-02,
++        C2 = -1.38888888888741095749e-03,
++        C3 = 2.48015872894767294178e-05,
++        C4 = -2.75573143513906633035e-07,
++        C5 = 2.08757232129817482790e-09,
++        C6 = -1.13596475577881948265e-11;
++    unsigned int mxcsr;
++    UINT64 bits, magnitude;
++    double x, z, w, r, h, v, result, y = 0.0;
++    BOOL negative;
++
++    memcpy( &bits, value, sizeof(bits) );
++    magnitude = bits & 0x7fffffffffffffffULL;
++    if (magnitude < 0x3e50000000000000ULL || magnitude > 0x400921fb54442d18ULL) return FALSE;
++    __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
++    if ((mxcsr & 0x7f80) != 0x1f80) return FALSE;
++    negative = !cosine && (bits >> 63);
++    memcpy( &x, &magnitude, sizeof(x) );
++    if (magnitude > 0x3fe921fb54442d18ULL)
++    {
++        double high, low, diff;
++        if (x > 2.356194490192345)
++        {
++            high = 3.141592653589793;
++            low = 1.2246467991473532e-16;
++            negative = !negative;
++        }
++        else
++        {
++            high = 1.5707963267948966;
++            low = 6.123233995736766e-17;
++            negative ^= cosine;
++            cosine = !cosine;
++        }
++        diff = x - high;
++        x = diff - low;
++        y = (diff - x) - low;
++    }
++    z = x * x;
++    w = z * z;
++    if (cosine)
++    {
++        r = z * (C1 + z * (C2 + z * C3)) + w * w * (C4 + z * (C5 + z * C6));
++        h = 0.5 * z;
++        v = 1.0 - h;
++        result = v + (((1.0 - v) - h) + (z * r - x * y));
++    }
++    else
++    {
++        r = S2 + z * (S3 + z * S4) + z * w * (S5 + z * S6);
++        v = z * x;
++        result = y ? x - ((z * (0.5 * y - v * r) - y) - v * S1) : x + v * (S1 + z * r);
++    }
++    *value = negative ? -result : result;
++    return TRUE;
++}
++#endif
++
+ /***********************************************************************
+  *		__libm_sse2_cos   (MSVCRT.@)
+  */
+@@ -2398,7 +2490,10 @@ void __cdecl __libm_sse2_cos(void)
+ {
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+-    d = cos( d );
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (!cs_trig_enabled || !cs_trig( &d, TRUE ))
++#endif
++        d = cos( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+ }
+ 
+@@ -2508,7 +2603,10 @@ void __cdecl __libm_sse2_sin(void)
+ {
+     double d;
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
+-    d = sin( d );
++#if defined(__i386__) && _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (!cs_trig_enabled || !cs_trig( &d, FALSE ))
++#endif
++        d = sin( d );
+     __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
+ }
+ 
+@@ -2554,6 +2652,20 @@ void __cdecl __libm_sse2_sqrt_precise(void)
+     double d;
+ 
+     __asm__ __volatile__( "movq %%xmm0,%0" : "=m" (d) );
++#if _MSVCR_VER == 140 && defined(__GNUC__) && !defined(__clang__)
++    if (cs_trig_enabled)
++    {
++        UINT64 bits;
++        unsigned int mxcsr;
++        memcpy( &bits, &d, sizeof(bits) );
++        __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
++        if ((mxcsr & 0x7f80) == 0x1f80 && bits >= 0x0010000000000000ULL && bits < 0x7ff0000000000000ULL)
++        {
++            __asm__ __volatile__( "sqrtsd %0,%%xmm0" : : "m" (d) );
++            return;
++        }
++    }
++#endif
+     __control87_2(0, 0, NULL, &cw);
+     if (cw & _MCW_RC)
+     {
+-- 
+2.54.0 (Apple Git-157)
+
