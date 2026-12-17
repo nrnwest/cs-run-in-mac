@@ -176,3 +176,16 @@ sh tests/test-handoff.sh "$HOME/Applications/CS Mac.app/Contents/Resources/runti
 | 1.0.4 | `f0460b566f39356a81083aae1f9fca4b2795d68e` | [`85ab5fafb04c`](https://github.com/nrnwest/cs-run-in-mac/commit/85ab5fafb04cde266759ecfbbf3034a8d86a600b) |
 | 1.0.5 | `d8004bb2ab80ae4528951137082879bb15a51f39` | [`a2fcfd34a465`](https://github.com/nrnwest/cs-run-in-mac/commit/a2fcfd34a465f0fb65b5e28a25bdfc62813b941a) |
 | 1.0.6 | `beb1c9934e9dab26603f91f100b853b586dbb797` | [`e863920b1989`](https://github.com/nrnwest/cs-run-in-mac/commit/e863920b1989c6fdb360c604a999af3988a94d9b) |
+
+## Перевірка 1.0.7
+
+Версія 1.0.7, збірка 8. Коміт `ea844737ced8f21d530aa17d91e714a08179f4d9`. README в архіві джерел посилається на 1.0.6. Посилання й контрольні суми 1.0.7 оновлено окремим комітом. [RED, GREEN і виміри на записі гри](ucrt-107.md). Пройшли 87 тестів Python, 15 тестів Swift та перевірка джерел.
+
+Дві чисті збірки в окремих клонах на одному Mac із перевіреними архівами OpenSSL та osslsigncode. macOS 27.2.1, Xcode 27.3 (27C47), SDK 27.3, Apple clang 21.0.0, Swift 6.4.4. Wine 11.0 з параметрами `--enable-archs=i386,x86_64 --without-x --with-freetype --with-gnutls`.
+
+До пакування порівняно 1674 артефакти Wine. У 1475 PE відрізняються шляхи, з них у 736 також час COFF. Після врахування шляхів, часу та контрольних сум інших розбіжностей PE не виявлено. Після підписання відрізняється 61 із 1815 файлів маніфесту. Обидві 32-бітні ucrtbase.dll збігаються побайтово. Образи різні.
+
+- Опублікований DMG має SHA-256 `14f3d6e5a5281cd8a55ac95f41b0fa9977c23d2c17ce31c78e200c05fc7bf0b2`.
+- Контрольний DMG має SHA-256 `cd4b4ababe1317c832d7324ececd2acbf1d38d8808efb407d27c4128a3cc5df3`.
+
+Для обох комплектів перевірено SHA256SUMS, файли маніфесту, підписи застосунків та цілісність DMG. На Wine з першого пакета пройшли test-gl-geometry.sh і test-ucrt-trig.sh. Медіани для π/4, π та sqrt становили 1,8937, 2,0093 та 0,4002 мс. Максимальна похибка в тесті становила 1 ULP. Гру перевіряли на інкрементальній збірці з патчем 0018. Мережеву гру та VAC для 1.0.7 не перевіряли.
