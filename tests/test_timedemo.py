@@ -36,3 +36,14 @@ class TimedemoTests(unittest.TestCase):
         self.assertEqual(result['low1'], 120.0)
         self.assertFalse(result['within_budget'])
         self.assertTrue(self.measure([8333]*300)['within_budget'])
+
+    def test_profile_quartiles(self):
+        rows = [dict(calls=100000, frame_us=t, swap_us=100, batch_ns=2000000,
+                     be_ns=800000, indexed_ns=300000, array_ns=100000)
+                for t in (18000, 8000, 9000, 11000, 13000, 15000, 16000, 10000)]
+        rows.append(dict(rows[0], calls=120000, frame_us=60000))
+        fast, slow = timedemo.profile_quartiles(rows, 100000, 120000)
+        self.assertEqual((fast['frames'], fast['frame_us'], slow['frame_us']), (2, 8500, 17000))
+        self.assertEqual((slow['batch_us'], slow['be_us']), (2000, 800))
+        with self.assertRaises(ValueError):
+            timedemo.profile_quartiles(rows, 120000, 140000)
