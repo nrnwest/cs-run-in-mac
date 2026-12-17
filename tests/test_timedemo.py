@@ -47,3 +47,25 @@ class TimedemoTests(unittest.TestCase):
         self.assertEqual((slow['batch_us'], slow['be_us']), (2000, 800))
         with self.assertRaises(ValueError):
             timedemo.profile_quartiles(rows, 120000, 140000)
+
+    def test_mansion_windows(self):
+        path = Path(__file__).parent / 'fixtures/timedemo/base-107.csv'
+        windows = timedemo.mansion_windows(path, 0)
+        self.assertEqual([(r['start'], r['frames'], r['p95'], r['over20']) for r in windows],
+                         [(2085, 137, 30677, 137), (4413, 87, 30618, 87)])
+        self.assertFalse(any(r['within_budget'] for r in windows))
+
+    def test_batch_phases(self):
+        row = dict(outer_us=4150, batch_ns=3800000, direct_us=425, gaps_us=20000,
+                   fill_us=14000, arrayfill_us=1000, free_us=4999, cpu_us=23000,
+                   texture_us=225, batches=490, indexed_draws=132)
+        result = timedemo.batch_phases([row, row])
+        self.assertEqual(result['boundary_us'], 350)
+        self.assertEqual(result['gaps_us'], 20000)
+        with self.assertRaisesRegex(ValueError, 'проміжків'):
+            timedemo.batch_phases([dict(row, fill_us=19000)])
+
+    def test_combined_fill(self):
+        row = dict(outer_us=4150, batch_ns=3800000, direct_us=425, gaps_us=20000,
+                   fill_us=15000, free_us=4999, texture_us=225, batches=490, indexed_draws=132)
+        self.assertEqual(timedemo.batch_phases([row])['fill_us'], 15000)
