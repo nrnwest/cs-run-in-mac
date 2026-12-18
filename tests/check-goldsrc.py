@@ -1,0 +1,32 @@
+"""Перевірити обидві гри за журналом Steam і кадрами з тестового prefix."""
+import csv
+import re
+import sys
+from pathlib import Path
+from statistics import mean
+
+drive = Path(sys.argv[1]) / 'drive_c'
+log = (drive / 'Program Files (x86)/Steam/logs/gameprocess_log.txt').read_text(errors='replace')
+for app, mod, level in [('10', 'cstrike', 'de_dust2'), ('80', 'czero', 'de_dust2_cz')]:
+    entries = list(re.finditer(rf'AppID {app} adding PID (\d+) as a tracked process .*?\\hl\.exe".*', log))
+    if not entries:
+        sys.exit(f'{mod} — Steam не запустив hl.exe')
+    launch = entries[-1]
+    pid = launch[1]
+    if not re.search(rf'-game {mod}\b.*\+map {level}\b', launch[0]):
+        sys.exit(f'{mod} — перевірте аргументи карти')
+    session = log[launch.end():]
+    if not re.search(rf'game server initiate \[{app}\]', session):
+        sys.exit(f'{mod} — немає події запуску карти')
+    files = list(drive.glob(f'CSMac-frames-{pid}-*.csv'))
+    if len(files) != 1:
+        sys.exit(f'{mod} — потрібен один CSV для PID {pid}')
+    with files[0].open() as stream:
+        rows = list(csv.DictReader(stream))
+    active = [int(r['frame_us']) for r in rows if r['foreground'] == '1'
+              and int(r['frame_us']) > 0 and int(r['batches']) > 0 and r['stream_enabled'] == '1']
+    if len(active) < 100:
+        sys.exit(f'{mod} — замало активних кадрів OpenGL')
+    print(f'{mod} — {len(active)} кадрів із пакетами OpenGL, {1e6 / mean(active):.1f} FPS')
+    if not re.search(rf'AppID {app} no longer tracking PID {pid}, exit code 0\b', session):
+        sys.exit(f'{mod} — немає штатного завершення')

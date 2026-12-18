@@ -31,13 +31,13 @@ from pathlib import Path
 Path(os.environ['HOME'], 'result.json').write_text(json.dumps([
     os.environ['WINE_CS_STEAM_GPU'], os.environ['WINEDEBUG'], os.environ['WINEPREFIX'],
     os.getenv('WINE_CS_FRAMES'), os.getenv('WINE_CS_GL_STATE'), os.getenv('WINE_CS_GL_INDEXED'),
-    os.getenv('WINE_CS_GL_BATCH'), os.getenv('WINE_CS_GL_STREAM'), os.environ['WINEDLLOVERRIDES'], sys.argv[1:]]))
+    os.getenv('WINE_CS_GL_BATCH'), os.getenv('WINE_CS_GL_STREAM'), os.environ['WINEDLLOVERRIDES'], os.getenv('DXMT_CONFIG'), sys.argv[1:]]))
 """)
             wine.chmod(0o700)
             subprocess.run([str(binary)], env=dict(os.environ, WINE_CS_FRAMES='1', WINE_CS_GL_STATE='0',
                                                   WINE_CS_GL_INDEXED='0', HOME=directory), check=True, timeout=15)
             self.assertEqual(json.loads((home / 'result.json').read_text()), [
-                '1', '-all', str(prefix), None, '1', '1', '1', '1', 'mscoree,mshtml,gameoverlayrenderer=',
+                '1', '-all', str(prefix), None, '1', '1', '1', '1', 'mscoree,mshtml,gameoverlayrenderer=', os.getenv('DXMT_CONFIG'),
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu'],
             ])
 
@@ -56,7 +56,7 @@ Path(os.environ['HOME'], 'result.json').write_text(json.dumps([
             wine.write_text("""#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
-flags = ['WINE_CS_FRAMES', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE', 'WINEDEBUG']
+flags = ['WINE_CS_FRAMES', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE', 'WINEDEBUG', 'DXMT_CONFIG']
 Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in flags], sys.argv[1:]]))
 """)
             wine.chmod(0o700)
@@ -68,7 +68,7 @@ Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in
             subprocess.run([str(app / 'Contents/MacOS/SteamWine')], check=True, timeout=15,
                            env=dict(os.environ, HOME=name))
             self.assertEqual(json.loads((home / 'result').read_text()), [
-                ['1', '1', '1', '-all'],
+                ['1', '1', '1', '-all', os.getenv('DXMT_CONFIG')],
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu', '-applaunch', '10'],
             ])
 

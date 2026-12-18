@@ -1,0 +1,86 @@
+From 1ed430d13adf2b54fc8f2719575f91d9aafa8ec2 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 20:54:15 +0100
+Subject: [PATCH] =?UTF-8?q?winemetal:=20=D1=81=D1=82=D0=B2=D0=BE=D1=80?=
+ =?UTF-8?q?=D1=8E=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BF=D0=BE=D0=B2=D0=B5=D1=80?=
+ =?UTF-8?q?=D1=85=D0=BD=D1=8E=20=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20=D0=B4?=
+ =?UTF-8?q?=D1=80=D0=B0=D0=B9=D0=B2=D0=B5=D1=80=20Wine=2011.0?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/winemetal/unix/winemetal_unix.c | 51 ++++-------------------------
+ 1 file changed, 7 insertions(+), 44 deletions(-)
+
+diff --git a/src/winemetal/unix/winemetal_unix.c b/src/winemetal/unix/winemetal_unix.c
+index 2776e47..407f51c 100644
+--- a/src/winemetal/unix/winemetal_unix.c
++++ b/src/winemetal/unix/winemetal_unix.c
+@@ -1681,59 +1681,22 @@ struct macdrv_functions_t {
+   void (*on_main_thread)(dispatch_block_t b);
+ };
+ 
++extern void *macdrv_dxmt_create_view(HWND hwnd, macdrv_metal_device device, macdrv_metal_layer *layer);
++extern void macdrv_dxmt_release_view(void *handle);
++
+ static NTSTATUS
+ _CreateMetalViewFromHWND(void *obj) {
+   struct unixcall_create_metal_view_from_hwnd *params = obj;
+-
+-  struct macdrv_win_data *(*pfn_get_win_data)(HWND hwnd) = NULL;
+-  void (*pfn_release_win_data)(struct macdrv_win_data *data) = NULL;
+-  macdrv_metal_view (*pfn_macdrv_view_create_metal_view)(macdrv_view v, macdrv_metal_device d) = NULL;
+-  macdrv_metal_layer (*pfn_macdrv_view_get_metal_layer)(macdrv_metal_view v) = NULL;
+-
+-  struct macdrv_functions_t *macdrv_functions;
+-  if ((macdrv_functions = dlsym(RTLD_DEFAULT, "macdrv_functions"))) {
+-    pfn_get_win_data = macdrv_functions->get_win_data;
+-    pfn_release_win_data = macdrv_functions->release_win_data;
+-    pfn_macdrv_view_create_metal_view = macdrv_functions->macdrv_view_create_metal_view;
+-    pfn_macdrv_view_get_metal_layer = macdrv_functions->macdrv_view_get_metal_layer;
+-  } else {
+-    pfn_get_win_data = dlsym(RTLD_DEFAULT, "get_win_data");
+-    pfn_release_win_data = dlsym(RTLD_DEFAULT, "release_win_data");
+-    pfn_macdrv_view_create_metal_view = dlsym(RTLD_DEFAULT, "macdrv_view_create_metal_view");
+-    pfn_macdrv_view_get_metal_layer = dlsym(RTLD_DEFAULT, "macdrv_view_get_metal_layer");
+-  }
+-
+-  if (pfn_get_win_data && pfn_release_win_data && pfn_macdrv_view_create_metal_view &&
+-      pfn_macdrv_view_get_metal_layer) {
+-    struct macdrv_win_data *win_data = pfn_get_win_data((HWND)params->hwnd);
+-    macdrv_metal_view view =
+-        pfn_macdrv_view_create_metal_view(win_data->client_cocoa_view, (macdrv_metal_device)params->device);
+-    params->ret_view = (obj_handle_t)view;
+-    if (view) {
+-      params->ret_layer = (obj_handle_t)pfn_macdrv_view_get_metal_layer(view);
+-    }
+-    pfn_release_win_data(win_data);
+-  }
+-
++  macdrv_metal_layer layer = NULL;
++  params->ret_view = (obj_handle_t)macdrv_dxmt_create_view((HWND)params->hwnd, (macdrv_metal_device)params->device, &layer);
++  params->ret_layer = (obj_handle_t)layer;
+   return STATUS_SUCCESS;
+ }
+ 
+ static NTSTATUS
+ _ReleaseMetalView(void *obj) {
+   struct unixcall_generic_obj_noret *params = obj;
+-
+-  void (*pfn_macdrv_view_release_metal_view)(macdrv_metal_view v) = NULL;
+-
+-  struct macdrv_functions_t *macdrv_functions;
+-  if ((macdrv_functions = dlsym(RTLD_DEFAULT, "macdrv_functions"))) {
+-    pfn_macdrv_view_release_metal_view = macdrv_functions->macdrv_view_release_metal_view;
+-  } else {
+-    pfn_macdrv_view_release_metal_view = dlsym(RTLD_DEFAULT, "macdrv_view_release_metal_view");
+-  }
+-
+-  if (pfn_macdrv_view_release_metal_view)
+-    pfn_macdrv_view_release_metal_view((macdrv_metal_view)params->handle);
+-
++  macdrv_dxmt_release_view((void *)params->handle);
+   return STATUS_SUCCESS;
+ }
+ 

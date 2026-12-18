@@ -51,6 +51,18 @@ extension LauncherTests {
         XCTAssertNil(command.env["SSH_AUTH_SOCK"])
         XCTAssertFalse(command.args.contains("-applaunch"))
     }
+
+    func testUnifiedSteam() throws {
+        let builder = CommandBuilder(runtime: RuntimeLocator(resources: root), prefix: root)
+        XCTAssertNil(builder.wine([]).env["DXMT_CONFIG"])
+        let driver = root.appendingPathComponent("runtime/lib/wine/x86_64-unix/winemetal.so")
+        try fm.createDirectory(at: driver.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("test".utf8).write(to: driver)
+        let command = builder.wine([#"C:\bridge.exe"#, "open"])
+        XCTAssertEqual(command.env["DXMT_CONFIG"], "[cs2.exe];d3d11.preferredMaxFrameRate = 120")
+        XCTAssertEqual(command.env["WINE_CS_GL_STREAM"], "1")
+        XCTAssertFalse(command.args.contains("-applaunch"))
+    }
 }
 extension LauncherTests {
     func testRunner() async throws {

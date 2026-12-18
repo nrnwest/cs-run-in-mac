@@ -1,0 +1,47 @@
+From 3d2720272797136b16c21feb689f65d7b222edde Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Thu, 17 Dec 2026 20:53:46 +0100
+Subject: [PATCH] =?UTF-8?q?winemac:=20=D0=BD=D0=B0=D0=B4=D0=B0=D1=82=D0=B8?=
+ =?UTF-8?q?=20DXMT=20=D0=B4=D0=BE=D1=81=D1=82=D1=83=D0=BF=20=D0=B4=D0=BE?=
+ =?UTF-8?q?=20=D0=BF=D0=BE=D0=B2=D0=B5=D1=80=D1=85=D0=BD=D1=96=20Metal=20?=
+ =?UTF-8?q?=D1=83=20=D0=B7=D0=B1=D1=96=D1=80=D1=86=D1=96=20CS2?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/winemac.drv/window.c | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+
+diff --git a/dlls/winemac.drv/window.c b/dlls/winemac.drv/window.c
+index 9420e17..751938c 100644
+--- a/dlls/winemac.drv/window.c
++++ b/dlls/winemac.drv/window.c
+@@ -2161,3 +2161,27 @@ void init_win_context(void)
+     pthread_mutex_init(&win_data_mutex, &attr);
+     pthread_mutexattr_destroy(&attr);
+ }
++
++__attribute__((visibility("default")))
++void *macdrv_dxmt_create_view(HWND hwnd, macdrv_metal_device device, macdrv_metal_layer *layer)
++{
++    struct macdrv_client_surface *surface;
++
++    if (!hwnd || !device || !layer) return NULL;
++    *layer = NULL;
++    if (!(surface = macdrv_client_surface_create(hwnd))) return NULL;
++    surface->metal_view = macdrv_view_create_metal_view(surface->cocoa_view, device);
++    if (surface->metal_view && (*layer = macdrv_view_get_metal_layer(surface->metal_view)))
++        return surface;
++
++    client_surface_release(&surface->client);
++    return NULL;
++}
++
++__attribute__((visibility("default")))
++void macdrv_dxmt_release_view(void *handle)
++{
++    struct macdrv_client_surface *surface = handle;
++
++    if (surface) client_surface_release(&surface->client);
++}

@@ -55,6 +55,10 @@ struct CommandBuilder {
         env["WINE_CS_GL_STREAM"] = "1"
         env["WINE_CS_GL_INDEXED"] = "1"
         env["WINE_CS_GL_STATE"] = "1"
+        let metal = runtime.resources.appendingPathComponent("runtime/lib/wine/x86_64-unix/winemetal.so")
+        if FileManager.default.isReadableFile(atPath: metal.path) {
+            env["DXMT_CONFIG"] = "[cs2.exe];d3d11.preferredMaxFrameRate = 120"
+        }
         env["WINEDLLOVERRIDES"] = "mscoree,mshtml,gameoverlayrenderer="
         return Command(executable: runtime.binary, args: args, env: env)
     }

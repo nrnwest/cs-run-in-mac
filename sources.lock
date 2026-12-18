@@ -530,5 +530,60 @@
         "sha256": "48d9b2c8bf77ec012a6b8447fce4878c5c8a4b00a7311add9480b71d27217b12"
       }
     ]
+  },
+  "cs2": {
+    "wine": {
+      "base": "5462184bb4a1296e2b98588edc636b1ed50743f8",
+      "patches": [
+        {
+          "file": "0022-metal-view.patch",
+          "commit": "3d2720272797136b16c21feb689f65d7b222edde",
+          "origin": "CS Mac, експеримент CS2",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "bcf4f2b7a6b0aaf3a62fbe6e4b842a5e97038ee418bcc97cfa06f8235bbdb800"
+        }
+      ]
+    },
+    "dxmt": {
+      "repository": "https://github.com/3Shain/dxmt.git",
+      "tag": "v0.81",
+      "base": "ca4f7fb1865e8b5bf4e09026ed1763898b2e6709",
+      "license": "LGPL-2.1-or-later",
+      "patches": [
+        {
+          "file": "0001-metal-view.patch",
+          "commit": "1ed430d13adf2b54fc8f2719575f91d9aafa8ec2",
+          "origin": "CS Mac, експеримент CS2",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "ef9eb7d47bee865e6ddeb18a8dd556e31000129a2966fbeae0cf23f0068956a4"
+        }
+      ]
+    },
+    "inputs": [
+      {
+        "repository": "https://github.com/llvm/llvm-project",
+        "ref": "llvmorg-15.0.7",
+        "commit": "8dfdcc7b7bf66834a761bd8de445840ef68e4d1a",
+        "license": "Apache-2.0 WITH LLVM-exception"
+      },
+      {
+        "repository": "https://github.com/mesonbuild/meson",
+        "ref": "1.10.0",
+        "commit": "415917b7c0d4759f73d0fe6564cbdda7fbf1eb9a",
+        "license": "Apache-2.0"
+      },
+      {
+        "repository": "https://github.com/ninja-build/ninja",
+        "ref": "v1.12.1",
+        "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+        "license": "Apache-2.0"
+      },
+      {
+        "repository": "https://github.com/misyltoad/mingw-directx-headers",
+        "ref": "v0.81 gitlink",
+        "commit": "9df86f2341616ef1888ae59919feaa6d4fad693d",
+        "license": "LGPL-2.1 (README upstream)"
+      }
+    ]
   }
 }

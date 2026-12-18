@@ -2,6 +2,8 @@ sources/** binary
 verification/** binary
 licenses/** -text -diff
 patches/wine/*.patch -text -whitespace
+patches/wine/cs2/*.patch -text -whitespace
+patches/dxmt/*.patch -text -whitespace
 patches/wine/series text eol=lf
 *.sh text eol=lf
 *.py text eol=lf

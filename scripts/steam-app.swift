@@ -47,9 +47,14 @@ process.environment = environment.filter { $0.key != "WINE_CS_FRAMES" }.merging(
     "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
 ]) { _, value in value }
 process.arguments = [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"]
+#if CS_UNIFIED || CS2_TEST
+process.environment?["DXMT_CONFIG"] = "[cs2.exe];d3d11.preferredMaxFrameRate = 120"
+#endif
 #if CS_FPS_TEST
 process.environment?["WINE_CS_FRAMES"] = "1"
 process.arguments?.append(contentsOf: ["-applaunch", "10"])
+#elseif CS2_TEST
+process.arguments?.append(contentsOf: ["-silent", "-applaunch", "730", "-windowed", "-noborder", "-w", "1920", "-h", "1080"])
 #endif
 process.standardInput = FileHandle.nullDevice
 process.standardOutput = FileHandle.nullDevice

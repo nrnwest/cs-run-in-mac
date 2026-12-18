@@ -28,6 +28,14 @@ if [ "$#" -eq 4 ] && [ "$4" = "--fps-test" ]; then
     /usr/bin/plutil -replace CFBundleDisplayName -string "Steam Wine FPS" "$app/Contents/Info.plist"
     /usr/bin/plutil -replace CFBundleName -string "Steam Wine FPS" "$app/Contents/Info.plist"
     set -- -D CS_FPS_TEST
+elif [ "$#" -eq 4 ] && [ "$4" = "--cs2" ]; then
+    /usr/bin/plutil -replace CFBundleIdentifier -string local.cs2.steam-wine "$app/Contents/Info.plist"
+    /usr/bin/plutil -replace CFBundleDisplayName -string "CS2 Wine" "$app/Contents/Info.plist"
+    /usr/bin/plutil -replace CFBundleName -string "CS2 Wine" "$app/Contents/Info.plist"
+    set -- -D CS2_TEST
+elif [ "$#" -eq 4 ] && [ "$4" = "--unified" ]; then
+    /usr/bin/plutil -replace CFBundleIdentifier -string local.csmac.steam-unified "$app/Contents/Info.plist"
+    set -- -D CS_UNIFIED
 else
     set --
 fi

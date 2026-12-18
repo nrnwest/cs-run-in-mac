@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+tool=${CS_MAC_XCRUN:-/usr/bin/xcrun}
+if [ "$#" -ge 7 ] && [ "$1 $2 $3 $4 $6" = "-sdk macosx metal -o -c" ]; then
+    case "$7" in
+        */air_msad.metal|*/air_samplepos.metal|*/air_tessellation.metal)
+            output=$5
+            source=$7
+            shift 7
+            exec "$tool" -sdk macosx metal -o "$output" -c -x metal - "$@" < "$source"
+            ;;
+    esac
+fi
+exec "$tool" "$@"
