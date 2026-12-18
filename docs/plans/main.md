@@ -207,3 +207,7 @@ RED. test_processes спочатку отримав один рядок замі
 GREEN. Пройшли ./install.sh --verify, python3 -B -m unittest discover -s tests (124), xcrun swift test --package-path launcher --scratch-path "$WORK/swift" (28, зокрема 4 WineSessionTests). На ізольованих копіях підтверджено розпізнавання свого WINEPREFIX, відмову для іншого, доставку SIGTERM та збереження підставного hl.exe. Залишки версії 1.1.0 завершилися, make status не знайшов активних процесів. Вміст рядка меню користувача після цього не перевірено.
 
 Пакування RED. Обидві перевірки check_tree відхилили абсолютний шлях /private/tmp/ у виконуваному файлі. Використано системний шлях /tmp/.wine-UID, визначений у server/request.c Wine 11.0. Перевірку check_tree збережено без змін.
+
+Пакування GREEN. Після виправлення шляху обидва образи пройшли перевірку.
+
+Очікування процесу RED. Під час двох повних прогонів testGraphicsUpdate зупинився у ProcessRunner.run на Runtime.swift:110. У двох звітах sample видно NSConcreteTask.waitUntilExit після завершення дочірньої програми. Окремий тест 20 швидких запусків сам не відтворив зависання. GREEN. Після реєстрації terminationHandler перед запуском три повні прогони Swift поспіль завершилися успішно по 29 тестів. Реліз зібрано повторно.

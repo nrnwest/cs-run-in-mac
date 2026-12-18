@@ -93,6 +93,12 @@ struct ProcessRunner {
         }
         child.standardOutput = capture ? out : FileHandle.nullDevice
         child.standardError = capture ? err : FileHandle.nullDevice
+        let completion = AsyncStream<Int32> { continuation in
+            child.terminationHandler = { process in
+                continuation.yield(process.terminationStatus)
+                continuation.finish()
+            }
+        }
         try child.run()
         let deadline = DispatchWorkItem {
             if child.isRunning { child.terminate() }
@@ -107,8 +113,9 @@ struct ProcessRunner {
                     capture ? err.fileHandleForReading.readDataToEndOfFile() : Data()
                 }
                 let data = capture ? out.fileHandleForReading.readDataToEndOfFile() : Data()
-                child.waitUntilExit()
-                return ResultData(status: child.terminationStatus, output: String(decoding: data, as: UTF8.self),
+                var events = completion.makeAsyncIterator()
+                let status = await events.next() ?? -1
+                return ResultData(status: status, output: String(decoding: data, as: UTF8.self),
                                   errors: String(decoding: await reader.value, as: UTF8.self))
             }.value
             try Task.checkCancellation()

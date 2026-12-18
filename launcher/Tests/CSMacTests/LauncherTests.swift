@@ -292,3 +292,19 @@ extension LauncherTests {
         XCTAssertEqual(try String(contentsOf: prefix.appendingPathComponent("calls")), "update\nupdate\n")
     }
 }
+
+extension LauncherTests {
+    func testFastProcessExit() async {
+        let completed = expectation(description: "Швидке завершення без блокування")
+        let task = Task {
+            for _ in 0..<20 {
+                let cmd = Command(executable: URL(fileURLWithPath: "/usr/bin/true"), args: [], env: [:])
+                let result = try await ProcessRunner().run(cmd)
+                XCTAssertEqual(result.status, 0)
+            }
+            completed.fulfill()
+        }
+        await fulfillment(of: [completed], timeout: 5)
+        task.cancel()
+    }
+}
