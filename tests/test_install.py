@@ -15,7 +15,7 @@ class InstallTests(unittest.TestCase):
             result = subprocess.run(['sh', 'install.sh', '--verify'], cwd=ROOT, text=True,
                                     capture_output=True, env=dict(os.environ, HOME=home))
             self.assertEqual(result.returncode, 0, result.stderr)
-            for name in ('wine', 'freetype', 'gmp', 'nettle', 'libtasn1', 'gnutls'):
+            for name in ('wine', 'freetype', 'gmp', 'nettle', 'libtasn1', 'gnutls', 'dxmt', 'llvm-project', 'directx', 'meson', 'ninja'):
                 self.assertIn(name, result.stdout)
             self.assertFalse((Path(home) / '.cs-run-in-mac').exists())
 
@@ -155,3 +155,27 @@ class InstallTests(unittest.TestCase):
             self.assertEqual(actions, ['-q', 'verify', 'wineboot', 'start',
                                        str(ROOT / 'scripts/install-steam-app.sh')])
             self.assertFalse(list(disk.rglob('SteamSetup.exe')))
+
+    def test_unified_build_and_resume(self):
+        from argparse import Namespace
+        from scripts import install, release
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            args = Namespace(deps_only=False, build_only=True, unified=True)
+            def stage(build, dest):
+                (dest / 'bin').mkdir(parents=True)
+                (dest / 'bin/wine').touch(mode=0o700)
+            with patch.object(install, 'build_deps'), patch.object(install.wine, 'build') as build, \
+                 patch.object(release, 'prepare_graphics') as tools, patch.object(release, 'build_graphics') as dxmt, \
+                 patch.object(release, 'stage', side_effect=stage), patch.object(install, 'setup_steam') as steam:
+                install.install(base, release.LOCK, args)
+                steam.assert_not_called()
+                args.build_only = False
+                install.install(base, release.LOCK, args)
+                tools.assert_called_once()
+                dxmt.assert_called_once()
+                build.assert_called_once()
+                self.assertEqual(len(build.call_args.args[1]['patches']), 22)
+                self.assertTrue(build.call_args.kwargs['portable'])
+                self.assertTrue(steam.call_args.kwargs['unified'])
+                self.assertEqual(steam.call_args.args[1].name, 'wine')

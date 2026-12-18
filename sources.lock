@@ -557,32 +557,47 @@
           "license": "LGPL-2.1-or-later",
           "sha256": "ef9eb7d47bee865e6ddeb18a8dd556e31000129a2966fbeae0cf23f0068956a4"
         }
-      ]
+      ],
+      "name": "dxmt",
+      "archive": "sources/dxmt/dxmt.tar.xz",
+      "sha256": "558401c5e1ac77c7580a537884ab71890fc300a5d55d843bc8616a41582b6136"
     },
     "inputs": [
       {
         "repository": "https://github.com/llvm/llvm-project",
         "ref": "llvmorg-15.0.7",
         "commit": "8dfdcc7b7bf66834a761bd8de445840ef68e4d1a",
-        "license": "Apache-2.0 WITH LLVM-exception"
+        "license": "Apache-2.0 WITH LLVM-exception",
+        "name": "llvm-project",
+        "archive": "sources/dxmt/llvm-project.tar.xz",
+        "sha256": "b95316775f228a49337baf4ff78e7d1f22e27532134b378198f79713fb5f7b1d"
       },
       {
         "repository": "https://github.com/mesonbuild/meson",
         "ref": "1.10.0",
         "commit": "415917b7c0d4759f73d0fe6564cbdda7fbf1eb9a",
-        "license": "Apache-2.0"
+        "license": "Apache-2.0",
+        "name": "meson",
+        "archive": "sources/dxmt/meson.tar.xz",
+        "sha256": "90c939bd1b7d0ddffeceec9c6237399d77e1be2bee565f189207096f9e91f841"
       },
       {
         "repository": "https://github.com/ninja-build/ninja",
         "ref": "v1.12.1",
         "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
-        "license": "Apache-2.0"
+        "license": "Apache-2.0",
+        "name": "ninja",
+        "archive": "sources/dxmt/ninja.tar.xz",
+        "sha256": "8814be2662a9cdad09666db8b1f9ad4f551807cc1f796d60b60aeb34924cfdd0"
       },
       {
         "repository": "https://github.com/misyltoad/mingw-directx-headers",
         "ref": "v0.81 gitlink",
         "commit": "9df86f2341616ef1888ae59919feaa6d4fad693d",
-        "license": "LGPL-2.1 (README upstream)"
+        "license": "LGPL-2.1-or-later",
+        "name": "directx",
+        "archive": "sources/dxmt/directx.tar.xz",
+        "sha256": "debc94015f637932316eca298426edaa6751f3a55a2d0ac2f8c5f972ad5b9e8c"
       }
     ]
   }

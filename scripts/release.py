@@ -18,7 +18,7 @@ else:
     import wine
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.0.8'
+VERSION = '1.1.0'
 TITLE = 'CS-Mac-' + VERSION
 LOCK = json.loads((ROOT / 'sources.lock').read_text())
 TOOLS = {spec['archive']: (spec['license'], spec['sha256']) for spec in LOCK['release_verifier']}
@@ -116,9 +116,77 @@ def native(path, arch):
     sign(path)
 
 
+def graphics_sources():
+    group = LOCK['cs2']
+    result = {}
+    for entry in [group['dxmt'], *group['inputs']]:
+        result[entry['name']] = install.verify_dependency_archive(entry)
+    install.patches.verified_series(ROOT / 'patches/dxmt', group['dxmt']['patches'])
+    return result
+
+
+def prepare_graphics(root):
+    sources = graphics_sources()
+    work = root / 'graphics'
+    work.mkdir()
+    for name, archive in sources.items():
+        run('/usr/bin/tar', '-xf', archive, cwd=work)
+    headers = work / 'dxmt/include/native/directx'
+    if headers.exists():
+        headers.rmdir()
+    (work / 'directx').rename(headers)
+    with (work / 'patch.log').open('x') as log:
+        install.patches.apply_series(work / 'dxmt', ROOT / 'patches/dxmt',
+                                     LOCK['cs2']['dxmt']['patches'], os.environ.copy(), log)
+    run('/bin/sh', ROOT / 'scripts/cs2/build-tools.sh', cwd=work)
+
+
+def build_graphics(root, build):
+    work = root / 'graphics'
+    stage_dir = work / 'stage'
+    template = work / 'dxmt/version.h.in'
+    template.write_text(template.read_text().replace('@VCS_TAG@', LOCK['cs2']['dxmt']['tag']))
+    env = dict(os.environ, PATH=os.pathsep.join([str(ROOT / 'scripts/cs2/tools'),
+               str(work / 'ninja-build'), os.environ['PATH']]),
+               TOOLCHAINS='com.apple.dt.toolchain.Metal.32023.925.10')
+    env.pop('CS_MAC_XCRUN', None)
+    meson = [sys.executable, 'meson/meson.py']
+    run(*meson, 'setup', 'dx64', 'dxmt', '--cross-file', ROOT / 'scripts/cs2/win64.ini',
+        '-Dnative_llvm_path=' + str(work / 'llvm15-port'), '-Dwine_build_path=' + str(build / 'build'),
+        "-Dcpp_link_args=['-pthread']", '--buildtype', 'release', '--prefix', stage_dir, cwd=work, env=env)
+    run(work / 'ninja-build/ninja', '-C', 'dx64', '-j6', cwd=work, env=env)
+    run(*meson, 'install', '--no-rebuild', '-C', 'dx64', cwd=work, env=env)
+    write(work / 'graphics.json', {'sources': LOCK['cs2'], 'files': hashes(stage_dir)})
+
+
+def verify_graphics(work):
+    manifest = json.loads((work / 'graphics.json').read_text())
+    stage_dir = work / 'stage'
+    if manifest['sources'] != LOCK['cs2'] or hashes(stage_dir) != manifest['files']:
+        raise ValueError('Перевірка збірки DXMT не пройшла')
+    return stage_dir
+
+
+def stage_graphics(stage_dir, runtime):
+    dest = runtime / 'lib/wine'
+    for name in ['winemetal', 'd3d10core', 'dxgi', 'd3d11']:
+        source = stage_dir / 'x86_64-windows' / (name + '.dll')
+        target = dest / 'x86_64-windows' / source.name
+        shutil.copyfile(source, target)
+        run('x86_64-w64-mingw32-strip', '--strip-debug', target)
+        for file in [source, target]:
+            with file.open('rb') as binary:
+                binary.seek(64)
+                if binary.read(16) != b'Wine builtin DLL':
+                    raise ValueError(f'Відсутня позначка Wine у {file.name}')
+    metal = dest / 'x86_64-unix/winemetal.so'
+    shutil.copyfile(stage_dir / 'x86_64-unix/winemetal.so', metal)
+    run('/usr/bin/strip', '-x', metal)
+
+
 def stage(build, dest):
     manifest = json.loads((build / 'manifest.json').read_text())
-    if manifest['wine'] != LOCK['wine']:
+    if manifest['wine'] != unified_spec():
         raise ValueError('Інша версія Wine або серія патчів')
     config = (build / 'build/include/config.h').read_text()
     for name, lib in [('FREETYPE', 'libfreetype.6.dylib'), ('GNUTLS', 'libgnutls.30.dylib')]:
@@ -136,6 +204,7 @@ def stage(build, dest):
         shutil.copytree(Path(temp) / 'usr/local', dest, symlinks=True)
     unix = dest / 'lib/wine/x86_64-unix'
     libraries(build, unix, dest.parent / 'tls.log')
+    stage_graphics(verify_graphics(build.parent / 'graphics'), dest)
     check_tree(dest)
     for path in [dest / 'bin/wine', dest / 'bin/wineserver', *sorted(unix.iterdir())]:
         native(path, 'x86_64')
@@ -158,7 +227,7 @@ def bundle(build, tools, out):
     with (contents / 'Info.plist').open('wb') as info:
         plistlib.dump(dict(CFBundleName='CS Mac', CFBundleIdentifier='local.csmac.launcher',
                             CFBundleExecutable=binary.name, CFBundlePackageType='APPL',
-                            CFBundleShortVersionString=VERSION, CFBundleVersion='9',
+                            CFBundleShortVersionString=VERSION, CFBundleVersion='10',
                             LSMinimumSystemVersion='27.2', NSHighResolutionCapable=True), info)
     run('/usr/bin/swiftc', '-O', '-parse-as-library', '-module-cache-path', out / 'modules',
         *sorted((ROOT / 'launcher/Sources/CSMac').glob('*.swift')), '-o', binary)
@@ -202,6 +271,8 @@ def sbom():
     for filename, (license_id, digest) in TOOLS.items():
         name, version = filename.removesuffix('.tar.gz').split('-')
         add(name, version, license_id, digest)
+    for item in [LOCK['cs2']['dxmt'], *LOCK['cs2']['inputs']]:
+        add(item['name'], item.get('tag', item.get('ref')), item['license'], item['sha256'])
     return {'bomFormat': 'CycloneDX', 'specVersion': '1.5', 'version': 1,
             'metadata': {'component': {'type': 'application', 'name': 'CS Mac', 'version': VERSION}},
             'components': components}
@@ -213,13 +284,37 @@ def checksums(folder):
     (folder / 'SHA256SUMS').write_text(''.join(lines))
 
 
+def unified_spec():
+    base = LOCK['wine']
+    extra = LOCK['cs2']['wine']
+    if extra['base'] != base['patches'][-1]['commit']:
+        raise ValueError('Неправильна база патча DXMT')
+    return dict(base, patches=base['patches'] + extra['patches'])
+
+
+def unified_wine(directory):
+    spec = unified_spec()
+    directory.mkdir()
+    source = ROOT / 'patches/wine'
+    for folder, entries in [(source, LOCK['wine']['patches']),
+                            (source / 'cs2', LOCK['cs2']['wine']['patches'])]:
+        for name, data in install.patches.verified_series(folder, entries):
+            (directory / name).write_bytes(data)
+    (directory / 'series').write_text(''.join(p['file'] + '\n' for p in spec['patches']))
+    return spec
+
+
 def prepare(root):
     install.preflight(False)
     deps = root / 'deps'
     deps.mkdir()
     ft, tls = install.build_deps(deps, LOCK)
-    build = wine.build(root, LOCK['wine'], freetype=ft, gnutls=tls, portable=True, archive_root=ROOT / 'sources')
+    series = root / 'series'
+    build = wine.build(root, unified_wine(series), freetype=ft, gnutls=tls, portable=True,
+                       archive_root=ROOT / 'sources', patch_dir=series)
     print('Wine:', build, flush=True)
+    prepare_graphics(root)
+    build_graphics(root, build)
     (root / 'tools').mkdir(exist_ok=True)
     run('/bin/sh', ROOT / 'scripts/build-verifier.sh', root / 'tools')
 
@@ -244,7 +339,7 @@ def package(root):
         'swift': output('swiftc', '--version'), 'xcode': output('xcodebuild', '-version'),
         'clang': output('clang', '--version').splitlines()[0],
         'targets': ['arm64', 'x86_64', 'i386-windows', 'x86_64-windows'],
-        'wine': LOCK['wine'], 'sources.lock': sha(ROOT / 'sources.lock'), 'files': hashes(app)
+        'wine': unified_spec(), 'cs2': LOCK['cs2'], 'sources.lock': sha(ROOT / 'sources.lock'), 'files': hashes(app)
     })
     run('git', '-C', ROOT, 'archive', '--format=tar.gz', '--prefix=cs-run-in-mac/',
         '-o', dist / (TITLE + '-source.tar.gz'), commit, 'launcher', 'scripts', 'config', 'tests',
@@ -305,6 +400,7 @@ def main():
         image(root)
     else:
         install.verify_sources(LOCK)
+        graphics_sources()
         if args.action == 'build':
             prepare(root)
         else:

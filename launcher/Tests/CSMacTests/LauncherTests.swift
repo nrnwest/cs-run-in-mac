@@ -241,3 +241,54 @@ extension LauncherTests {
         XCTAssertLessThan(Date().timeIntervalSince(start), 3)
     }
 }
+
+extension LauncherTests {
+    func testGraphicsUpdate() async throws {
+        let runtime = RuntimeLocator(resources: root)
+        let prefix = root.appendingPathComponent("prefix")
+        let service = SteamService(builder: CommandBuilder(runtime: runtime, prefix: prefix))
+        let source = root.appendingPathComponent("runtime/lib/wine/x86_64-windows")
+        let target = prefix.appendingPathComponent("drive_c/windows/system32")
+        let old = prefix.appendingPathComponent("drive_c/windows/syswow64/d3d11.dll")
+        for dir in [source, target, old.deletingLastPathComponent(), runtime.binary.deletingLastPathComponent(),
+                    prefix.appendingPathComponent("dosdevices"), prefix.appendingPathComponent("drive_c/users")] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try fm.createSymbolicLink(atPath: prefix.appendingPathComponent("dosdevices/c:").path,
+                                  withDestinationPath: "../drive_c")
+        try Data("i386".utf8).write(to: old)
+        let names = ["d3d11.dll", "dxgi.dll", "d3d10core.dll", "winemetal.dll"]
+        for name in names {
+            try Data(name.utf8).write(to: source.appendingPathComponent(name))
+        }
+        let stub = """
+        #!/bin/sh
+        set -eu
+        test "$1 $2" = "wineboot -u"
+        echo update >> "$WINEPREFIX/calls"
+        cp "$(dirname "$0")"/../lib/wine/x86_64-windows/*.dll "$WINEPREFIX/drive_c/windows/system32/"
+        """
+        try Data(stub.utf8).write(to: runtime.binary)
+        try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: runtime.binary.path)
+        try await service.updateGraphics()
+        try await service.updateGraphics()
+        XCTAssertEqual(try String(contentsOf: prefix.appendingPathComponent("calls")), "update\n")
+        XCTAssertEqual(try String(contentsOf: old), "i386")
+        for name in names {
+            XCTAssertEqual(try String(contentsOf: target.appendingPathComponent(name)), name)
+        }
+        try Data("old".utf8).write(to: target.appendingPathComponent("dxgi.dll"))
+        try await service.updateGraphics()
+        XCTAssertEqual(try String(contentsOf: prefix.appendingPathComponent("calls")), "update\nupdate\n")
+        let link = target.appendingPathComponent("winemetal.dll")
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(at: link, withDestinationURL: old)
+        try Data("old".utf8).write(to: target.appendingPathComponent("dxgi.dll"))
+        do {
+            try await service.updateGraphics()
+            XCTFail("Не можна оновлювати DLL через посилання")
+        } catch is Failure {}
+        XCTAssertEqual(try String(contentsOf: old), "i386")
+        XCTAssertEqual(try String(contentsOf: prefix.appendingPathComponent("calls")), "update\nupdate\n")
+    }
+}

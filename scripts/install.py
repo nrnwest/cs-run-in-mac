@@ -43,6 +43,21 @@ def verify_sources(lock):
         print('OK', verify_dependency(dep).name, flush=True)
     for name, _ in patches.verified_series(ROOT / 'patches/wine', spec['patches']):
         print('OK', name, flush=True)
+    extra = lock['cs2']
+    if extra['wine']['base'] != spec['patches'][-1]['commit']:
+        raise ValueError('Неправильна база патча DXMT')
+    patches.verified_series(ROOT / 'patches/wine/cs2', extra['wine']['patches'])
+    patches.verified_series(ROOT / 'patches/dxmt', extra['dxmt']['patches'])
+    for entry in [extra['dxmt'], *extra['inputs']]:
+        print('OK', verify_dependency_archive(entry).name, flush=True)
+
+
+def verify_dependency_archive(entry):
+    archive = ROOT / entry['archive']
+    if archive.is_symlink() or archive.resolve().parent != ROOT / 'sources/dxmt':
+        raise ValueError('Некоректний шлях до архіву DXMT')
+    wine.check_hash(archive, entry)
+    return archive
 
 
 def preflight(steam):
@@ -111,6 +126,7 @@ def main():
     modes.add_argument('--verify', action='store_true', help='Перевірити локальні джерела')
     modes.add_argument('--deps-only', action='store_true', help='Зібрати лише залежності')
     modes.add_argument('--build-only', action='store_true', help='Зібрати Wine без Steam')
+    parser.add_argument('--unified', action='store_true', help='Зібрати Wine з DXMT для трьох ігор')
     args = parser.parse_args()
     if not os.getuid() or os.getuid() != os.geteuid() or 'SUDO_USER' in os.environ:
         raise PermissionError('Виконайте без sudo')
@@ -123,6 +139,9 @@ def main():
         check_shortcuts()
     home = Path.home()
     base = home / '.cs-run-in-mac'
+    if args.unified:
+        base = home / '.cs-run-in-mac-unified'
+        os.environ.setdefault('DEVELOPER_DIR', '/Applications/Xcode.app/Contents/Developer')
     if any(c.isspace() for c in str(base)):
         raise ValueError('Для бібліотек Wine потрібен домашній шлях без пробілів')
     if base.resolve().is_relative_to(ROOT) or base.is_symlink():
@@ -175,7 +194,7 @@ def check_shortcuts():
             raise FileExistsError(f'Шлях уже зайнятий: {path}')
 
 
-def setup_steam(base, binary, spec):
+def setup_steam(base, binary, spec, *, unified=False):
     check_shortcuts()
     prefix = base / 'prefix'
     disk = prefix / 'drive_c'
@@ -203,13 +222,22 @@ def setup_steam(base, binary, spec):
         if not steam.is_file():
             raise ValueError('Steam не встановлено за типовим шляхом')
     subprocess.run(['/bin/sh', str(ROOT / 'scripts/install-steam-app.sh'),
-                    str(binary), str(prefix)], check=True)
+                    str(binary), str(prefix), *(['--unified'] if unified else [])], check=True)
 
 
 def install(base, lock, args):
+    unified = getattr(args, 'unified', False)
+    if unified:
+        if __package__:
+            from . import release
+        else:
+            import release
     digest = hashlib.sha256(json.dumps(lock, sort_keys=True).encode())
     for name in ('wine.py', 'patches.py', 'install.py'):
         digest.update((ROOT / 'scripts' / name).read_bytes())
+    if unified:
+        for name in ('release.py', 'cs2/build-tools.sh', 'cs2/win64.ini', 'cs2/tools/xcrun'):
+            digest.update((ROOT / 'scripts' / name).read_bytes())
     stamp = digest.hexdigest()
 
     def cached(link):
@@ -229,19 +257,31 @@ def install(base, lock, args):
     if args.deps_only:
         return
     current = base / 'current'
-    if not cached(current):
+    needs_build = not cached(current)
+    if needs_build and unified:
+        work = Path(tempfile.mkdtemp(prefix='unified-', dir=base))
+        series = work / 'series'
+        run = wine.build(work, release.unified_wine(series), freetype=deps / 'freetype',
+                         gnutls=deps / 'tls', archive_root=ROOT / 'sources', portable=True,
+                         patch_dir=series)
+        release.prepare_graphics(work)
+        release.build_graphics(work, run)
+        release.stage(run, work / 'runtime')
+        (work / 'recipe.sha256').write_text(stamp)
+        current.symlink_to(work.name)
+    elif needs_build:
         run = wine.build(base, lock['wine'], freetype=deps / 'freetype',
                          gnutls=deps / 'tls', archive_root=ROOT / 'sources')
         if not os.access(run / 'build/wine', os.X_OK):
             raise ValueError('Відсутній виконуваний файл Wine')
         (run / 'recipe.sha256').write_text(stamp)
         current.symlink_to(run.name)
-    binary = current.resolve() / 'build/wine'
+    binary = current.resolve() / ('runtime/bin/wine' if unified else 'build/wine')
     if not os.access(binary, os.X_OK):
         raise ValueError(f'Перевірте {binary}')
     print('Wine:', binary, flush=True)
     if not args.build_only:
-        setup_steam(base, binary, lock['steam_installer'])
+        setup_steam(base, binary, lock['steam_installer'], unified=unified)
 
 
 if __name__ == '__main__':

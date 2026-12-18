@@ -90,7 +90,7 @@ class ReleaseTests(unittest.TestCase):
         from scripts import release
         names = {item['name'] for item in release.sbom()['components']}
         self.assertEqual(names, {'Wine', 'FreeType', 'gmp', 'nettle', 'libtasn1', 'gnutls',
-                                 'osslsigncode', 'openssl'})
+                                 'osslsigncode', 'openssl', 'dxmt', 'llvm-project', 'meson', 'ninja', 'directx'})
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / 'sample.dmg').write_bytes(b'abc')
@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.0.8')
+        self.assertEqual(release.VERSION, '1.1.0')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_bundle_version(self):
@@ -146,7 +146,7 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'swiftc'):
                     release.bundle(None, None, out)
             info = plistlib.loads((out / 'image/CS Mac.app/Contents/Info.plist').read_bytes())
-            self.assertEqual(info['CFBundleVersion'], '9')
+            self.assertEqual(info['CFBundleVersion'], '10')
             self.assertEqual(info['CFBundleShortVersionString'], release.VERSION)
 
     def test_dock_lifecycle(self):
@@ -156,3 +156,73 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('applicationShouldTerminate', app)
         self.assertIn('reply(toApplicationShouldTerminate:', app)
         self.assertIn('keyEquivalent: "q"', app)
+
+class UnifiedBuildTests(unittest.TestCase):
+    def test_isolated_wine_build(self):
+        from scripts import release, patches
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp) / 'series'
+            spec = release.unified_wine(directory)
+            self.assertEqual(len(release.LOCK['wine']['patches']), 21)
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 22)
+            self.assertEqual(spec['patches'][-1]['file'], '0022-metal-view.patch')
+
+    def test_graphics_inputs(self):
+        from scripts import release
+        sources = release.graphics_sources()
+        self.assertEqual(set(sources), {'dxmt', 'llvm-project', 'ninja', 'meson', 'directx'})
+        with patch.dict(release.LOCK['cs2']['dxmt'], sha256='0' * 64):
+            with self.assertRaises(ValueError):
+                release.graphics_sources()
+
+    def test_graphics_install(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            stage = work / 'stage'
+            dest = work / 'runtime/lib/wine'
+            for folder in ['x86_64-windows', 'x86_64-unix']:
+                (stage / folder).mkdir(parents=True)
+                (dest / folder).mkdir(parents=True)
+            for dll in ['winemetal', 'd3d10core', 'dxgi', 'd3d11']:
+                (stage / 'x86_64-windows' / (dll + '.dll')).write_bytes(bytes(64) + b'Wine builtin DLL')
+            (stage / 'x86_64-unix/winemetal.so').write_bytes(b'test')
+            with patch.object(release, 'run'):
+                release.stage_graphics(stage, work / 'runtime')
+                self.assertEqual((dest / 'x86_64-unix/winemetal.so').read_bytes(), b'test')
+                self.assertFalse((dest / 'i386-windows').exists())
+                (stage / 'x86_64-windows/dxgi.dll').write_bytes(b'wrong')
+                with self.assertRaises(ValueError):
+                    release.stage_graphics(stage, work / 'runtime')
+
+    def test_graphics_preparation(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(release, 'graphics_sources', side_effect=ValueError('bad source')):
+                with self.assertRaisesRegex(ValueError, 'bad source'):
+                    release.prepare_graphics(root)
+                self.assertFalse((root / 'graphics').exists())
+
+    def test_graphics_manifest(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            stage = work / 'stage'
+            stage.mkdir()
+            (stage / 'driver').write_bytes(b'changed')
+            release.write(work / 'graphics.json', {'sources': release.LOCK['cs2'], 'files': {}})
+            with self.assertRaises(ValueError):
+                release.verify_graphics(work)
+
+    def test_graphics_version_from_lock(self):
+        from scripts import release
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            template = work / 'graphics/dxmt/version.h.in'
+            template.parent.mkdir(parents=True)
+            template.write_text('#define DXMT_VERSION "@VCS_TAG@"\n')
+            with patch.object(release, 'run', side_effect=RuntimeError('meson')):
+                with self.assertRaisesRegex(RuntimeError, 'meson'):
+                    release.build_graphics(work, work / 'wine')
+            self.assertEqual(template.read_text(), '#define DXMT_VERSION "v0.81"\n')

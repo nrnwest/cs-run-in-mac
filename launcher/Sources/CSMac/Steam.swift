@@ -159,8 +159,35 @@ final class SteamService {
         guard try digest(source) == digest(bridge) else { throw Failure("Пошкоджено компонент запуску.") }
     }
 
+    func updateGraphics() async throws {
+        let source = builder.runtime.resources.appendingPathComponent("runtime/lib/wine/x86_64-windows")
+        guard fm.fileExists(atPath: source.appendingPathComponent("winemetal.dll").path) else { return }
+        let target = disk.appendingPathComponent("windows/system32")
+        let issue = Failure("Не вдалося оновити графічні модулі Wine. Закрийте Steam і повторіть запуск.")
+        let modules = ["d3d11.dll", "dxgi.dll", "d3d10core.dll", "winemetal.dll"]
+        func matches() throws -> Bool {
+            let directory = disk.resolvingSymlinksInPath().appendingPathComponent("windows/system32")
+            guard target.resolvingSymlinksInPath().path == directory.path else { throw issue }
+            var current = true
+            for name in modules {
+                let file = target.appendingPathComponent(name)
+                guard (try? fm.destinationOfSymbolicLink(atPath: file.path)) == nil
+                else { throw issue }
+                let expected = try digest(source.appendingPathComponent(name))
+                if (try? digest(file)) != expected { current = false }
+            }
+            return current
+        }
+        if try matches() { return }
+        startedWine = true
+        try await execute(builder.wine(["wineboot", "-u"]))
+        try Self.limit(prefix)
+        guard try matches() else { throw issue }
+    }
+
     func handoff(installing: Bool) async throws {
         let first = !staged.contains(bridge)
+        if first { try await updateGraphics() }
         try stageBridge()
         startedWine = true
         if first {

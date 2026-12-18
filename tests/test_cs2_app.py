@@ -66,3 +66,20 @@ Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in
             ])
             info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
             self.assertEqual(info['CFBundleIdentifier'], 'local.csmac.steam-unified')
+
+    def test_unified_install(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / 'Desktop').mkdir()
+            wine = home / 'wine'
+            wine.touch(mode=0o700)
+            prefix = home / 'prefix'
+            steam = prefix / 'drive_c/Program Files (x86)/Steam/steam.exe'
+            steam.parent.mkdir(parents=True)
+            steam.touch()
+            repo = Path(__file__).resolve().parents[1]
+            subprocess.run(['sh', repo / 'scripts/install-steam-app.sh', wine, prefix, '--unified'],
+                           env=dict(os.environ, HOME=tmp), check=True)
+            app = home / 'Desktop/Steam Wine.app'
+            info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+            self.assertEqual(info['CFBundleIdentifier'], 'local.csmac.steam-unified')

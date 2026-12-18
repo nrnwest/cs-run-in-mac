@@ -14,6 +14,9 @@ case $# in
        prefix="$HOME/wine-work/steam-dev-11" ;;
     2) wine=$1
        prefix=$2 ;;
+    3) [ "$3" = "--unified" ] || fail 'Невідомий режим запуску.'
+       wine=$1
+       prefix=$2 ;;
     *) fail 'Вкажіть обидва абсолютні шляхи до wine та префікса або запустіть без аргументів.' ;;
 esac
 case "$wine" in /*) ;; *) fail 'Потрібен абсолютний шлях до wine.' ;; esac

@@ -39,14 +39,14 @@ The app keeps its own Steam installation under `~/Library/Application Support/CS
 
 This option creates a **Steam Wine.app** desktop shortcut. It can be used independently of the DMG.
 
-You need an Apple Silicon Mac, a Steam account that owns Counter-Strike 1.6, and an internet connection for the tools, Steam, and the game. Use your regular macOS account. Your home directory path must have no spaces.
+You need an Apple Silicon Mac, internet access and the game in your Steam library. For CS2, install Metal Toolchain in Xcode → Settings → Components. The [tested tool versions](docs/steam-unified.md) matter for the DXMT build. Use your regular macOS account. Your home directory path must have no spaces.
 
 1. Install the full **Xcode** app, open it once, and finish setup. The scripts expect Xcode in `/Applications/Xcode.app`. For another location, set `DEVELOPER_DIR` to its `Contents/Developer` directory.
 2. In Terminal, check Rosetta with `/usr/bin/arch -x86_64 /usr/bin/true`. No output means success. If it fails, run `softwareupdate --install-rosetta` and review Apple's license terms.
 3. Install [Homebrew](https://brew.sh/) in its default Apple Silicon location (`/opt/homebrew`). Install the build and verification tools. Check that Python is 3.9 or newer.
 
    ```sh
-   brew install bison mingw-w64 cmake pkgconf gnupg osslsigncode ca-certificates
+   brew install bison mingw-w64 cmake pkgconf gnupg osslsigncode ca-certificates llvm
    python3 --version
    ```
 
@@ -56,14 +56,14 @@ You need an Apple Silicon Mac, a Steam account that owns Counter-Strike 1.6, and
    git clone "<repository-url>" cs-run-in-mac
    cd cs-run-in-mac
    ./install.sh --verify
-   ./install.sh
+   ./install.sh --unified
    ```
 
 5. Run the scripts without `sudo`. Keep Terminal open while the libraries and Wine compile. It shows the dependency log path and Wine build progress.
 6. In Steam Setup, keep the default installation folder. Uncheck **Run Steam** before clicking **Finish**.
-7. Double-click **Steam Wine.app** on your desktop, sign in, and install **Counter-Strike** from your Steam library. Click **Play**. Set the resolution in the game. 1920 × 1080 worked well on the test Mac.
+7. Double-click **Steam Wine.app** on your desktop, sign in, and install **Counter-Strike**, **Condition Zero** or **Counter-Strike 2** from your Steam library. Click **Play**. Set the resolution in the game. 1920 × 1080 worked well on the test Mac.
 
-For future sessions, open the shortcut or run `sh scripts/cs16.sh` from the repository to launch the installed game directly. You only need to build Wine once. Keep `~/.cs-run-in-mac` in place because Wine uses absolute library paths. The installer stops if the app or desktop shortcut already exists.
+For future sessions, open the shortcut and choose the game in Steam. The original GoldSrc-only installer remains available as `./install.sh`. You only need to build Wine once. Keep `~/.cs-run-in-mac-unified` in place because Wine uses absolute library paths. The installer stops if the app or desktop shortcut already exists.
 
 ## Manage Wine processes
 
@@ -80,8 +80,8 @@ We designed this project so you can **check exactly what goes into your Wine bui
 
 - [sources.lock](sources.lock) records upstream URLs, versions, SHA-256 hashes, signing fingerprints, and patch order. Compare them with upstream sources independently. [Public keys and signatures](verification/) and [dependency licenses](licenses/) are included.
 - `./install.sh --verify` checks the archives, signatures, and patches offline. These checks detect differences from the recorded inputs. They cannot prove that the code is harmless or that the repository itself is authentic.
-- To build in stages, run `./install.sh --deps-only`, then `./install.sh --build-only`. Neither downloads Steam. Run `./install.sh` afterwards to reuse the completed build and install Steam. The installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file, installation stops until the new version is verified.
-- The Wine prefix at `~/.cs-run-in-mac/prefix` is **not a security sandbox**. The installer removes external drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
+- To build in stages, run `./install.sh --unified --deps-only`, then `./install.sh --unified --build-only`. Neither downloads Steam. Run `./install.sh --unified` afterwards to reuse the completed build and install Steam. The installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file, installation stops until the new version is verified.
+- The Wine prefix at `~/.cs-run-in-mac-unified/prefix` is **not a security sandbox**. The installer removes external drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
 
 I tested earlier builds of Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. Two clean builds of 1.0.8 produced different [DMG files](docs/release.md#перевірка-108). Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
 
@@ -138,14 +138,14 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 
 Цей варіант створює ярлик **Steam Wine.app** на робочому столі й працює незалежно від DMG.
 
-Потрібні Mac з Apple Silicon, обліковий запис Steam із придбаною Counter-Strike 1.6 та інтернет для завантаження інструментів, Steam і гри. Використовуйте свій звичайний обліковий запис macOS. Шлях до домашнього каталогу має бути без пробілів.
+Потрібні Mac з Apple Silicon, інтернет та гра в бібліотеці Steam. Для CS2 встановіть Metal Toolchain у Xcode → Settings → Components. Звірте [версії інструментів для DXMT](docs/steam-unified.md). Використовуйте свій звичайний обліковий запис macOS. Шлях до домашнього каталогу має бути без пробілів.
 
 1. Установіть повну версію **Xcode**, відкрийте її та завершіть початкове налаштування. Скрипти очікують Xcode у `/Applications/Xcode.app`. Якщо розташування інше, задайте в `DEVELOPER_DIR` шлях до каталогу `Contents/Developer` усередині Xcode.
 2. У Terminal перевірте Rosetta командою `/usr/bin/arch -x86_64 /usr/bin/true`. Якщо повідомлень немає, перевірка успішна. У разі помилки виконайте `softwareupdate --install-rosetta` й ознайомтеся з умовами ліцензії Apple.
 3. Установіть [Homebrew](https://brew.sh/) у типовий для Apple Silicon каталог `/opt/homebrew`. Установіть інструменти збірки та перевірки. Переконайтеся, що версія Python не нижча за 3.9.
 
    ```sh
-   brew install bison mingw-w64 cmake pkgconf gnupg osslsigncode ca-certificates
+   brew install bison mingw-w64 cmake pkgconf gnupg osslsigncode ca-certificates llvm
    python3 --version
    ```
 
@@ -155,14 +155,14 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
    git clone "<repository-url>" cs-run-in-mac
    cd cs-run-in-mac
    ./install.sh --verify
-   ./install.sh
+   ./install.sh --unified
    ```
 
 5. Запускайте скрипти без `sudo`. Залиште Terminal відкритим до завершення збірки бібліотек і Wine. У ньому буде видно шлях до журналу залежностей і хід компіляції Wine.
 6. У вікні встановлення Steam залиште типовий каталог. Зніміть прапорець **Запустити Steam** перед натисканням **Готово**.
-7. Двічі клацніть **Steam Wine.app** на робочому столі, увійдіть у Steam і встановіть **Counter-Strike** з бібліотеки. Натисніть **Грати**. Роздільну здатність виберіть у грі. На тестовому Mac добре працювало 1920 × 1080.
+7. Двічі клацніть **Steam Wine.app** на робочому столі, увійдіть у Steam і встановіть **Counter-Strike**, **Condition Zero** або **Counter-Strike 2** з бібліотеки. Натисніть **Грати**. Роздільну здатність виберіть у грі. На тестовому Mac добре працювало 1920 × 1080.
 
-Надалі відкривайте ярлик або запускайте встановлену гру командою `sh scripts/cs16.sh` з кореня репозиторію. Wine достатньо зібрати один раз. Залиште `~/.cs-run-in-mac` на місці, бо Wine використовує абсолютні шляхи до бібліотек. Якщо застосунок або ярлик уже існує, інсталятор зупиниться.
+Надалі відкривайте ярлик і вибирайте гру в Steam. Для попереднього варіанта лише з GoldSrc залишається команда `./install.sh`. Wine достатньо зібрати один раз. Залиште `~/.cs-run-in-mac-unified` на місці, бо Wine використовує абсолютні шляхи до бібліотек. Якщо застосунок або ярлик уже існує, інсталятор зупиниться.
 
 ## Керування процесами Wine
 
@@ -188,8 +188,8 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 - Для патча 0011 перевірте незачищений модуль x86_64 командою `sh tests/test-gl-copy.sh /шлях/до/opengl32.so`. Потрібні `otool` та символ `_cs_submit`. [Результати тестів після 1.0.4](docs/stage-4.md#перевірка-оптимізацій-після-104).
 - Для діагностики створіть окремий застосунок командою `sh scripts/build-steam-app.sh "/шлях/Steam Wine FPS.app" "/шлях/до/bin/wine" "/шлях/до/prefix" --fps-test`. Перед зміною ярлика повністю вийдіть зі Steam. Тестовий ярлик запускає CS 1.6 й записує до 120 000 кадрів у `drive_c/CSMac-frames-*.csv`. Перегляньте результат командою `python3 -B scripts/frame_report.py /шлях/до/файла.csv`. Звичайний ярлик вимикає запис кадрів.
 - `./install.sh --verify` перевіряє архіви, підписи й патчі без мережі. Ці перевірки виявляють розбіжності із зафіксованими файлами. Самі по собі вони не гарантують безпечності коду чи автентичності репозиторію.
-- Для поетапної збірки виконайте `./install.sh --deps-only`, потім `./install.sh --build-only`. Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh`, щоб використати готову збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо Valve замінить файл, встановлення зупиниться до перевірки нової версії.
-- Префікс Wine у `~/.cs-run-in-mac/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
+- Для поетапної збірки виконайте `./install.sh --unified --deps-only`, потім `./install.sh --unified --build-only`. Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh --unified`, щоб використати готову збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо Valve замінить файл, встановлення зупиниться до перевірки нової версії.
+- Префікс Wine у `~/.cs-run-in-mac-unified/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
 
 Попередні збірки CS Mac перевірено на M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Дві чисті збірки 1.0.8 дали [різні DMG](docs/release.md#перевірка-108). Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
 
