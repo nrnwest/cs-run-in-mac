@@ -13,8 +13,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleIdentifier</key><string>local.cs16.steam-wine</string>
   <key>CFBundleExecutable</key><string>SteamWine</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.1.2</string>
-  <key>CFBundleVersion</key><string>12</string>
+  <key>CFBundleShortVersionString</key><string>1.1.3</string>
+  <key>CFBundleVersion</key><string>13</string>
+  <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -44,7 +45,10 @@ if [ -r "$icon" ]; then
     cp "$icon" "$app/Contents/Resources/Steam.icns"
     /usr/bin/plutil -insert CFBundleIconFile -string Steam.icns "$app/Contents/Info.plist"
 fi
+work=$(mktemp -d "${TMPDIR:-/tmp}/steam-wine.XXXXXXXX")
+trap 'rm -f "$work/main.swift"; rmdir "$work"' EXIT
+cp "$src/steam-app.swift" "$work/main.swift"
 /usr/bin/swiftc -O "$@" -module-cache-path "${TMPDIR:-/tmp}/cs16-swift-$(id -u)" \
-    "$src/steam-app.swift" -o "$app/Contents/MacOS/SteamWine"
+    "$work/main.swift" "$src/../launcher/Sources/CSMac/WineSession.swift" -o "$app/Contents/MacOS/SteamWine"
 /usr/bin/codesign --sign - --timestamp=none "$app"
 /usr/bin/codesign --verify --strict "$app"

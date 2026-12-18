@@ -70,7 +70,7 @@ For future sessions, open the shortcut and choose the game in Steam. The origina
 
 Run these commands from the repository root without sudo. They cover **all Wine sessions for your macOS user**, including other Wine apps. For a normal exit from CS Mac alone, choose Quit in the Dock.
 
-- `make status` lists matching Wine, Windows Steam, CS 1.6 and CS Mac processes.
+- `make status` lists matching Wine, Windows Steam, CS 1.6, CS2, CS Mac and Wine background services.
 - `make stop` sends SIGTERM to those processes. Check again with `make status`.
 - `make kill` sends SIGKILL. Use it only if processes are stuck. Unsaved progress may be lost.
 - `make help` lists the commands.
@@ -170,7 +170,7 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 
 Виконуйте команди з кореня репозиторію без sudo. Вони охоплюють **усі сеанси Wine поточного користувача macOS**, зокрема інші програми Wine. Щоб штатно закрити лише CS Mac і його сеанс, виберіть «Завершити» в Dock.
 
-- `make status` показує знайдені процеси Wine, Windows Steam, CS 1.6 і CS Mac.
+- `make status` показує знайдені процеси Wine, Windows Steam, CS 1.6, CS2, CS Mac та фонові служби Wine.
 - `make stop` надсилає цим процесам SIGTERM. Перевірте результат через `make status`.
 - `make kill` надсилає SIGKILL. Використовуйте лише для завислих процесів. Незбережений прогрес можна втратити.
 - `make help` показує список команд.

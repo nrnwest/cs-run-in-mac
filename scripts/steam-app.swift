@@ -33,39 +33,53 @@ guard FileManager.default.isReadableFile(atPath: steam.path) else {
     fail("Не знайдено Windows Steam у \(steam.path)")
 }
 
-let process = Process()
-process.executableURL = wine
-process.currentDirectoryURL = steam.deletingLastPathComponent()
-process.environment = environment.filter { $0.key != "WINE_CS_FRAMES" }.merging([
-    "WINE_CS_STEAM_GPU": "1",
-    "WINE_CS_GL_BATCH": "1",
-    "WINE_CS_GL_STREAM": "1",
-    "WINE_CS_GL_INDEXED": "1",
-    "WINE_CS_GL_STATE": "1",
-    "WINEDEBUG": "-all",
-    "WINEPREFIX": prefix.path,
-    "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
-]) { _, value in value }
-process.arguments = [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"]
-#if CS_UNIFIED || CS2_TEST
-process.environment?["DXMT_CONFIG"] = "[cs2.exe];d3d11.preferredMaxFrameRate = 120"
-#endif
-#if CS_FPS_TEST
-process.environment?["WINE_CS_FRAMES"] = "1"
-process.arguments?.append(contentsOf: ["-applaunch", "10"])
-#elseif CS2_TEST
-process.arguments?.append(contentsOf: ["-silent", "-applaunch", "730", "-windowed", "-noborder", "-w", "1920", "-h", "1080"])
-#endif
-process.standardInput = FileHandle.nullDevice
-process.standardOutput = FileHandle.nullDevice
-process.standardError = FileHandle.nullDevice
-let finished = DispatchSemaphore(value: 0)
-process.terminationHandler = { _ in finished.signal() }
-do {
-    try process.run()
-} catch {
-    fail(error.localizedDescription)
+func launchSteam() {
+    let process = Process()
+    process.executableURL = wine
+    process.currentDirectoryURL = steam.deletingLastPathComponent()
+    process.environment = environment.filter { $0.key != "WINE_CS_FRAMES" }.merging([
+        "WINE_CS_STEAM_GPU": "1",
+        "WINE_CS_GL_BATCH": "1",
+        "WINE_CS_GL_STREAM": "1",
+        "WINE_CS_GL_INDEXED": "1",
+        "WINE_CS_GL_STATE": "1",
+        "WINEDEBUG": "-all",
+        "WINEPREFIX": prefix.path,
+        "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
+    ]) { _, value in value }
+    process.arguments = [#"C:\Program Files (x86)\Steam\steam.exe"#, "-cef-disable-gpu"]
+    #if CS_UNIFIED || CS2_TEST
+    process.environment?["DXMT_CONFIG"] = "[cs2.exe];d3d11.preferredMaxFrameRate = 120"
+    #endif
+    #if CS_FPS_TEST
+    process.environment?["WINE_CS_FRAMES"] = "1"
+    process.arguments?.append(contentsOf: ["-applaunch", "10"])
+    #elseif CS2_TEST
+    process.arguments?.append(contentsOf: ["-silent", "-applaunch", "730", "-windowed", "-noborder", "-w", "1920", "-h", "1080"])
+    #endif
+    process.standardInput = FileHandle.nullDevice
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    let finished = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in finished.signal() }
+    do {
+        try process.run()
+    } catch {
+        fail(error.localizedDescription)
+    }
+    if finished.wait(timeout: .now() + 2) == .success && process.terminationStatus != 0 {
+        fail("Wine завершився з кодом \(process.terminationStatus).")
+    }
 }
-if finished.wait(timeout: .now() + 2) == .success && process.terminationStatus != 0 {
-    fail("Wine завершився з кодом \(process.terminationStatus).")
+
+launchSteam()
+let session = WineSession(prefix: prefix, wine: wine)
+if let watcher = session.watch(finished: {
+    DispatchQueue.main.async { NSApp.terminate(nil) }
+}) {
+    let app = NSApplication.shared
+    let delegate = MainActor.assumeIsolated { SessionDelegate(reopen: launchSteam) }
+    app.delegate = delegate
+    withExtendedLifetime((delegate, watcher)) { app.run() }
+    watcher.cancel()
 }

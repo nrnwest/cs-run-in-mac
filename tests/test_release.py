@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.1.2')
+        self.assertEqual(release.VERSION, '1.1.3')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_source_archive_includes_research_tools(self):
@@ -154,7 +154,7 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'swiftc'):
                     release.bundle(None, None, out)
             info = plistlib.loads((out / 'image/CS Mac.app/Contents/Info.plist').read_bytes())
-            self.assertEqual(info['CFBundleVersion'], '12')
+            self.assertEqual(info['CFBundleVersion'], '13')
             self.assertEqual(info['CFBundleShortVersionString'], release.VERSION)
 
     def test_dock_lifecycle(self):

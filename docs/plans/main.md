@@ -197,3 +197,11 @@ RED для `python3 -B -m unittest discover -s tests -p test_cs2_mac_research.py
 RED. У Swift тести RosettaTests спочатку не знаходили Rosetta, параметр input і метод dialog. У Python перевірки test_release і test_steam_app отримали 1.1.1 та збірку 11 замість 1.1.2 та 12.
 
 GREEN. Команда `xcrun swift test --package-path launcher --scratch-path "$WORK/swift" --filter RosettaTests` пройшла 7 тестів. Без фільтра пройшли 24. Команда `python3 -B -m unittest discover -s tests` пройшла 122 тести. Перевірка `./install.sh --verify` успішна. Перевірено передачу явної згоди підставному процесу, скасування до Steam, два варіанти мови та повторну перевірку після помилки. На цьому Mac Rosetta вже працює. Реальне встановлення на чистій системі не перевірено.
+
+## 1.1.3. Завершення служб Wine
+
+Погоджено очищення залишків, спостереження за сервером конкретного профілю, розширення make kill, регресійні перевірки, публікацію й оновлення двох ярликів з резервною копією.
+
+RED. test_processes спочатку отримав один рядок замість п’яти, потім п’ять замість восьми. test_session_exit зафіксував передчасний вихід ярлика. Swift не знаходив WineSession і SessionDelegate. Тести спочатку відхиляли заповнення нулями перед WINEPREFIX і пропускали чотири системні служби. Тести версії очікували 1.1.3 та номер 13 замість 1.1.2 та 12.
+
+GREEN. Пройшли ./install.sh --verify, python3 -B -m unittest discover -s tests (124), xcrun swift test --package-path launcher --scratch-path "$WORK/swift" (28, зокрема 4 WineSessionTests). На ізольованих копіях підтверджено розпізнавання свого WINEPREFIX, відмову для іншого, доставку SIGTERM та збереження підставного hl.exe. Залишки версії 1.1.0 завершилися, make status не знайшов активних процесів. Вміст рядка меню користувача після цього не перевірено.

@@ -47,3 +47,30 @@ class ProcessTests(unittest.TestCase):
             processes.main('kill')
             self.assertTrue(output.getvalue().strip())
             send.assert_not_called()
+
+    def test_helpers_and_cs2(self):
+        from scripts import processes
+        rows = r"""501 89 C:\windows\system32\explorer.exe
+501 90 C:\windows\system32\winedevice.exe
+501 91 C:\Steam\cs2.exe
+501 92 /Users/demo/Applications/Steam Wine.app/Contents/MacOS/SteamWine
+502 93 C:\windows\system32\explorer.exe
+501 94 /tmp/explorer.exe
+501 95 /tmp/winedevice.exe
+501 96 /Applications/Steam.app/Contents/MacOS/steam_osx
+501 97 C:\windows\system32\services.exe
+501 98 C:\windows\system32\plugplay.exe
+501 99 C:\windows\system32\svchost.exe
+501 100 C:\windows\system32\rpcss.exe
+501 101 /tmp/svchost.exe
+"""
+        for action, sig in [('status', None), ('stop', signal.SIGTERM), ('kill', signal.SIGKILL)]:
+            with patch('os.getuid', return_value=501), patch('os.geteuid', return_value=501), \
+                    patch('subprocess.check_output', return_value=rows), patch('os.kill') as send, \
+                    redirect_stdout(io.StringIO()) as output:
+                processes.main(action)
+                expected = [89, 90, 91, 92, 97, 98, 99, 100]
+                self.assertEqual(len(output.getvalue().splitlines()), len(expected))
+                self.assertEqual([int(line.split()[0]) for line in output.getvalue().splitlines()], expected)
+                self.assertEqual([call.args for call in send.call_args_list],
+                                 [(pid, sig) for pid in expected] if sig else [])

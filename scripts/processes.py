@@ -6,8 +6,22 @@ import sys
 NAMES = {
     'wine', 'wine64', 'wine-preloader', 'wine64-preloader', 'wineserver',
     'wineserver64', 'steam.exe', 'steamwebhelper.exe', 'steamservice.exe',
-    'hl.exe', 'csmac',
+    'hl.exe', 'cs2.exe', 'csmac', 'steamwine',
 }
+
+
+def matches(path):
+    name = path.replace('\\', '/').rsplit('/', 1)[-1].lower()
+    if name in NAMES:
+        return True
+    return path.lower() in {
+        r'c:\windows\system32\explorer.exe',
+        r'c:\windows\system32\winedevice.exe',
+        r'c:\windows\system32\services.exe',
+        r'c:\windows\system32\plugplay.exe',
+        r'c:\windows\system32\svchost.exe',
+        r'c:\windows\system32\rpcss.exe',
+    }
 
 
 def main(action):
@@ -23,7 +37,7 @@ def main(action):
             continue
         pid = int(fields[1])
         name = fields[2].replace('\\', '/').rsplit('/', 1)[-1]
-        if pid <= 1 or name.lower() not in NAMES:
+        if pid <= 1 or not matches(fields[2]):
             continue
         found = True
         print(pid, name)

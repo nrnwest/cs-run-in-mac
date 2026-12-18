@@ -63,11 +63,16 @@ final class SteamService {
     var bridge: URL { disk.appendingPathComponent(identifier + ".exe") }
     var setup: URL { disk.appendingPathComponent(identifier + ".setup.exe") }
     private var staged = [URL]()
+    private var watcher: DispatchSourceProcess?
+    private var session: WineSession { WineSession(prefix: prefix, wine: builder.runtime.binary) }
     private(set) var startedWine = false
 
     init(builder: CommandBuilder) { self.builder = builder }
 
     func cleanup() {
+        watcher?.cancel()
+        watcher = nil
+        if startedWine { session.cleanup() }
         for url in staged { try? fm.removeItem(at: url) }
         staged.removeAll()
     }
@@ -186,6 +191,12 @@ final class SteamService {
     }
 
     func handoff(installing: Bool) async throws {
+        defer {
+            if startedWine {
+                watcher?.cancel()
+                watcher = session.watch()
+            }
+        }
         let first = !staged.contains(bridge)
         if first { try await updateGraphics() }
         try stageBridge()
