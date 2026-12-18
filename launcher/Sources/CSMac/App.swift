@@ -114,9 +114,8 @@ final class Launcher: NSObject, NSApplicationDelegate {
             guard getuid() != 0, getuid() == geteuid(), ProcessInfo.processInfo.environment["SUDO_USER"] == nil
             else { throw Failure("Запустіть застосунок без sudo.") }
             try await Task.detached { try runtime.check() }.value
-            let check = try await ProcessRunner().run(Command(executable: URL(fileURLWithPath: "/usr/bin/arch"),
-                                                              args: ["-x86_64", "/usr/bin/true"], env: [:]))
-            guard check.status == 0 else { throw Failure("Для запуску Wine потрібна Rosetta.") }
+            try await Rosetta.prepare(report: self.update)
+            try Task.checkCancellation()
             try service.validatePrefix()
         }, prepare: service.prepare, handoff: service.handoff)
         model.report = { [weak self] label, value in self?.update(label, value) }
@@ -129,7 +128,7 @@ final class Launcher: NSObject, NSApplicationDelegate {
         } catch {
             panel?.orderOut(nil)
             panel = nil
-            guard !quitting else { return }
+            guard !quitting, !(error is CancellationError) else { return }
             let alert = NSAlert(error: error)
             NSApp.activate(ignoringOtherApps: true)
             alert.runModal()

@@ -71,7 +71,10 @@ struct ResultData {
 }
 
 struct ProcessRunner {
-    func run(_ command: Command, capture: Bool = false, timeout: TimeInterval? = nil) async throws -> ResultData {
+    enum Input { case none, licenseAccepted }
+
+    func run(_ command: Command, capture: Bool = false, timeout: TimeInterval? = nil,
+             input: Input = .none) async throws -> ResultData {
         try Task.checkCancellation()
         let child = Process()
         child.executableURL = command.executable
@@ -79,7 +82,15 @@ struct ProcessRunner {
         child.environment = command.env
         child.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         let out = Pipe(), err = Pipe()
-        child.standardInput = FileHandle.nullDevice
+        switch input {
+        case .none:
+            child.standardInput = FileHandle.nullDevice
+        case .licenseAccepted:
+            let pipe = Pipe()
+            try pipe.fileHandleForWriting.write(contentsOf: Data("A\n".utf8))
+            try pipe.fileHandleForWriting.close()
+            child.standardInput = pipe.fileHandleForReading
+        }
         child.standardOutput = capture ? out : FileHandle.nullDevice
         child.standardError = capture ? err : FileHandle.nullDevice
         try child.run()
