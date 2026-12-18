@@ -1,6 +1,8 @@
-# Counter-Strike 1.6 on Apple Silicon Macs
+# Play Counter-Strike 1.6 and Counter-Strike 2 on Mac without paid emulators
 
-Run the Windows version of Counter-Strike 1.6 through official Steam and patched Wine 11.0. Both options require Rosetta, an internet connection and a Steam account that owns the game. Steam is downloaded from Valve on your Mac. Your login and game files stay on your machine.
+Play CS 1.6 and CS2 on Apple Silicon Macs through Windows Steam and open-source Wine 11.0. You need Rosetta, an internet connection and a Steam account. Add each game you want to play to your Steam library and install it through Steam. CS Mac includes neither game.
+
+**CS2 requires the [unified Wine + DXMT build](docs/steam-unified.md).** The 1.0.8 download below supports CS 1.6 and Condition Zero only.
 
 [Українською](#uk)
 
@@ -97,9 +99,11 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 <a id="uk"></a>
 
-# Counter-Strike 1.6 на Mac з Apple Silicon
+## Як грати в Counter-Strike 1.6 та Counter-Strike 2 на Mac без платних емуляторів
 
-Запускайте Windows-версію Counter-Strike 1.6 через офіційний Steam і Wine 11.0 з патчами. Для обох варіантів потрібні Rosetta, інтернет і обліковий запис Steam із придбаною грою. Steam завантажується із серверів Valve на ваш Mac. Дані входу й файли гри зберігаються у вас.
+Грайте в CS 1.6 та CS2 на Mac з Apple Silicon через Windows Steam і відкритий Wine 11.0. Потрібні Rosetta, інтернет і обліковий запис Steam. Кожну гру, у яку хочете грати, додайте до своєї бібліотеки Steam і встановіть через Steam. Ігри до складу CS Mac не входять.
+
+**Для CS2 потрібна [об’єднана збірка Wine з DXMT](docs/steam-unified.md).** Версія 1.0.8 за посиланням нижче підтримує лише CS 1.6 та Condition Zero.
 
 ## Варіант 1 · Застосунок CS Mac
 
