@@ -41,8 +41,8 @@ Path(os.environ['HOME'], 'result.json').write_text(json.dumps([
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu'],
             ])
 
-            self.assertEqual(info['CFBundleShortVersionString'], '1.1.0')
-            self.assertEqual(info['CFBundleVersion'], '10')
+            self.assertEqual(info['CFBundleShortVersionString'], '1.1.1')
+            self.assertEqual(info['CFBundleVersion'], '11')
 
     def test_fps_app(self):
         repo = Path(__file__).resolve().parents[1]

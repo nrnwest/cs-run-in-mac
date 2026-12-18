@@ -556,6 +556,13 @@
           "origin": "CS Mac, експеримент CS2",
           "license": "LGPL-2.1-or-later",
           "sha256": "ef9eb7d47bee865e6ddeb18a8dd556e31000129a2966fbeae0cf23f0068956a4"
+        },
+        {
+          "file": "0002-skip-release-hud.patch",
+          "commit": "b5a0e11f76960cabb978aa996b7e5f552439b07d",
+          "origin": "CS Mac, DXMT v0.81 після 0001-metal-view.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "320f9f67c367158edd6ff54d5834094f966904723072fd89cdd4e12895bbfabe"
         }
       ],
       "name": "dxmt",
