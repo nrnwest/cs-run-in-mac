@@ -10,7 +10,7 @@ struct WineSession {
         guard stat(prefix.path, &info) == 0, info.st_uid == getuid() else { return nil }
         // Wine 11 формує ім’я каталогу за пристроєм та inode профілю.
         let key = String(format: "%llx-%llx", UInt64(UInt32(bitPattern: info.st_dev)), info.st_ino)
-        return URL(fileURLWithPath: "/private/tmp/.wine-\(getuid())/server-\(key)/lock")
+        return URL(fileURLWithPath: "/tmp/.wine-\(getuid())/server-\(key)/lock")
     }
 
     static func owner(lock: URL) -> pid_t? {

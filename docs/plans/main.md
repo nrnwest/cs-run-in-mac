@@ -205,3 +205,5 @@ GREEN. Команда `xcrun swift test --package-path launcher --scratch-path "
 RED. test_processes спочатку отримав один рядок замість п’яти, потім п’ять замість восьми. test_session_exit зафіксував передчасний вихід ярлика. Swift не знаходив WineSession і SessionDelegate. Тести спочатку відхиляли заповнення нулями перед WINEPREFIX і пропускали чотири системні служби. Тести версії очікували 1.1.3 та номер 13 замість 1.1.2 та 12.
 
 GREEN. Пройшли ./install.sh --verify, python3 -B -m unittest discover -s tests (124), xcrun swift test --package-path launcher --scratch-path "$WORK/swift" (28, зокрема 4 WineSessionTests). На ізольованих копіях підтверджено розпізнавання свого WINEPREFIX, відмову для іншого, доставку SIGTERM та збереження підставного hl.exe. Залишки версії 1.1.0 завершилися, make status не знайшов активних процесів. Вміст рядка меню користувача після цього не перевірено.
+
+Пакування RED. Обидві перевірки check_tree відхилили абсолютний шлях /private/tmp/ у виконуваному файлі. Використано системний шлях /tmp/.wine-UID, визначений у server/request.c Wine 11.0. Перевірку check_tree збережено без змін.
