@@ -2,20 +2,20 @@
 
 Play CS 1.6 and CS2 on Apple Silicon Macs through Windows Steam and open-source Wine 11.0. You need Rosetta, an internet connection and a Steam account. Add each game you want to play to your Steam library and install it through Steam. CS Mac includes neither game.
 
-**CS2 requires the [unified Wine + DXMT build](docs/steam-unified.md).** The 1.0.8 download below supports CS 1.6 and Condition Zero only.
+**One Steam library for CS 1.6, Condition Zero and CS2.** Choose a game in Steam. CS Mac automatically uses 32-bit OpenGL for the classics and DXMT with a 120 FPS cap for CS2.
 
 [Українською](#uk)
 
 ## Option 1 · CS Mac app
 
-**[Download CS Mac 1.0.8 for Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/CS-Mac-1.0.8.dmg)** · Requires macOS 27.2 or later and Rosetta. Wine is included.
+**[Download CS Mac 1.1.0 for Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/CS-Mac-1.1.0.dmg)** · Requires macOS 27.2 or later and Rosetta. Wine is included.
 
 The app is ad hoc signed. It has no Developer ID signature or Apple notarization. macOS may block the first launch.
 
-1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.0.8.dmg: OK`.
+1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.1.0.dmg: OK`.
 
    ```sh
-   cd ~/Downloads && printf '%s  %s\n' 'd585c395fba90a0e40be49b8c918dcc3d79cf169c06fe5a8ea8e74db59dc0ca0' 'CS-Mac-1.0.8.dmg' | shasum -a 256 -c -
+   cd ~/Downloads && printf '%s  %s\n' '1950e3d81523f45e5f2c565671040333eee1cee82cdc1612fee932285f3be964' 'CS-Mac-1.1.0.dmg' | shasum -a 256 -c -
    ```
 
 2. Open the DMG, drag **CS Mac.app** into **Applications**, then open the installed copy.
@@ -23,17 +23,17 @@ The app is ad hoc signed. It has no Developer ID signature or Apple notarization
 4. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
 5. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
 
-In two comparisons on the same [offline aim_mansion2 replay](docs/fps-research.md#контроль-для-108), engine FPS increased by 7.2% and 7.9% over 1.0.7. The two most demanding sections gained 21–26% but remained below 120 FPS.
+To exit CS 1.6 and Condition Zero, use the in-game menu or `quit`. Closing the window can trigger a Steam error. [Build and test results](docs/release-110.md).
 
-Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. VAC NOT TESTED for 1.0.8. In [earlier tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
+Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. VAC NOT TESTED for 1.1.0. In [earlier tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
 
-[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/85d9928240c253cc60bca48ecc4c55a0199d3c2e) · [Patches](https://github.com/nrnwest/cs-run-in-mac/tree/85d9928240c253cc60bca48ecc4c55a0199d3c2e/patches/wine) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/85d9928240c253cc60bca48ecc4c55a0199d3c2e/sources.lock) · [Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/sbom.cdx.json) · [Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/SHA256SUMS) · [All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.0.8)
+[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/47887fb281604a2e060e8f55e163bc525b1c2854) · [Patches](https://github.com/nrnwest/cs-run-in-mac/tree/47887fb281604a2e060e8f55e163bc525b1c2854/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/47887fb281604a2e060e8f55e163bc525b1c2854/sources.lock) · [Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/sbom.cdx.json) · [Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/SHA256SUMS) · [All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.0)
 
 CS Mac stays in the Dock. Click its icon to reopen Steam. Choose **Quit** from the CS Mac Dock menu or press **⌘Q** while CS Mac is active to close Steam and its Wine session. If a game is running, you can cancel.
 
 **Updating from an earlier version?** Quit Steam and CS Mac, then replace only **CS Mac.app**. Your Steam installation and games stay in the same folder. The update uses available macOS fonts for Chinese, Japanese and Korean text.
 
-The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release.md).
+The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release-110.md).
 
 ## Option 2 · Build from source
 
@@ -83,7 +83,7 @@ We designed this project so you can **check exactly what goes into your Wine bui
 - To build in stages, run `./install.sh --unified --deps-only`, then `./install.sh --unified --build-only`. Neither downloads Steam. Run `./install.sh --unified` afterwards to reuse the completed build and install Steam. The installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file, installation stops until the new version is verified.
 - The Wine prefix at `~/.cs-run-in-mac-unified/prefix` is **not a security sandbox**. The installer removes external drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
 
-I tested earlier builds of Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. Two clean builds of 1.0.8 produced different [DMG files](docs/release.md#перевірка-108). Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
+I tested earlier builds of Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. Two clean builds of 1.1.0 produced different [DMG files](docs/release-110.md). Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
 
 ## License
 
@@ -103,18 +103,18 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 Грайте в CS 1.6 та CS2 на Mac з Apple Silicon через Windows Steam і відкритий Wine 11.0. Потрібні Rosetta, інтернет і обліковий запис Steam. Кожну гру, у яку хочете грати, додайте до своєї бібліотеки Steam і встановіть через Steam. Ігри до складу CS Mac не входять.
 
-**Для CS2 потрібна [об’єднана збірка Wine з DXMT](docs/steam-unified.md).** Версія 1.0.8 за посиланням нижче підтримує лише CS 1.6 та Condition Zero.
+**Одна бібліотека Steam для CS 1.6, Condition Zero та CS2.** Виберіть гру у Steam. CS Mac автоматично використовує 32-бітний OpenGL для класичних ігор та DXMT із лімітом 120 FPS для CS2.
 
 ## Варіант 1 · Застосунок CS Mac
 
-**[Завантажити CS Mac 1.0.8 для Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/CS-Mac-1.0.8.dmg)** · Потрібні macOS 27.2 або новіша та Rosetta. Wine вже в комплекті.
+**[Завантажити CS Mac 1.1.0 для Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/CS-Mac-1.1.0.dmg)** · Потрібні macOS 27.2 або новіша та Rosetta. Wine вже в комплекті.
 
 Застосунок має локальний підпис ad hoc. Підпису Developer ID та нотаризації Apple немає. macOS може заблокувати перший запуск.
 
-1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату `CS-Mac-1.0.8.dmg: OK`.
+1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату `CS-Mac-1.1.0.dmg: OK`.
 
    ```sh
-   cd ~/Downloads && printf '%s  %s\n' 'd585c395fba90a0e40be49b8c918dcc3d79cf169c06fe5a8ea8e74db59dc0ca0' 'CS-Mac-1.0.8.dmg' | shasum -a 256 -c -
+   cd ~/Downloads && printf '%s  %s\n' '1950e3d81523f45e5f2c565671040333eee1cee82cdc1612fee932285f3be964' 'CS-Mac-1.1.0.dmg' | shasum -a 256 -c -
    ```
 
 2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» й відкрийте встановлену копію.
@@ -122,17 +122,17 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 4. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
 5. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
 
-У двох порівняннях на одному [локальному записі aim_mansion2](docs/fps-research.md#контроль-для-108) FPS рушія зріс на 7,2% та 7,9% проти 1.0.7. На двох найважчих ділянках приріст становив 21–26%, але FPS залишився нижчим за 120.
+Для виходу з CS 1.6 і Condition Zero використовуйте меню гри або `quit`. Закриття вікна може спричинити помилку Steam. [Збірка та результати перевірок](docs/release-110.md).
 
-Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. VAC для 1.0.8 не перевіряли. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
+Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. VAC для 1.1.0 не перевіряли. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
 
-[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/85d9928240c253cc60bca48ecc4c55a0199d3c2e) · [Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/85d9928240c253cc60bca48ecc4c55a0199d3c2e/patches/wine) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/85d9928240c253cc60bca48ecc4c55a0199d3c2e/sources.lock) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/sbom.cdx.json) · [Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.0.8/SHA256SUMS) · [Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.0.8)
+[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/47887fb281604a2e060e8f55e163bc525b1c2854) · [Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/47887fb281604a2e060e8f55e163bc525b1c2854/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/47887fb281604a2e060e8f55e163bc525b1c2854/sources.lock) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/sbom.cdx.json) · [Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.0/SHA256SUMS) · [Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.0)
 
 CS Mac залишається в Dock. Натисніть іконку, щоб знову відкрити Steam. Щоб закрити Steam і його сеанс Wine, виберіть **Завершити** в меню іконки CS Mac або натисніть **⌘Q**, коли активний CS Mac. Якщо гра працює, вихід можна скасувати.
 
 **Оновлюєте попередню версію?** Закрийте Steam і CS Mac та замініть тільки **CS Mac.app**. Steam та ігри залишаться в тому самому каталозі. Для китайських, японських і корейських символів застосунок використовує доступні шрифти macOS.
 
-Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release.md).
+Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-110.md).
 
 ## Варіант 2 · Збірка з вихідного коду
 
@@ -184,14 +184,14 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 - Для діагностичних CSV з таймерами додайте `--profile 108000 110000`, щоб порівняти швидкі та повільні кадри з близькою кількістю викликів. [Два контрольні прогони](docs/gl-107.md#експеримент-i386).
 - Відтворіть обидва провали через `python3 -B tests/check-timedemo.py tests/fixtures/timedemo/phase-mansion.csv --mansion`. Порівняйте арифметику x87 і SSE2 на синтетичних сценах через `sh tests/test-gl-fp.sh /шлях/до/bin/wine`. [Результати](docs/gl-107.md#час-між-викликами-wine).
 - Перевірте патч 0018 командою `sh tests/test-ucrt-trig.sh /шлях/до/1.0.6/bin/wine /шлях/до/1.0.7/bin/wine`. [Результати UCRT та timedemo](docs/ucrt-107.md).
-- [Журнал досліджень FPS у 32-бітному hl.exe](docs/fps-research.md) містить [повторні заміри](docs/fps-research.md#контроль-для-108) та інструкцію для патчів 0019–0021. Варіант E з окремою оптимізацією memset залишається експериментальним. Для порівняння UCRT використайте `sh tests/test-ucrt-slerp.sh "$BASE" "$CANDIDATE"`, лише для варіанта E — `sh tests/test-ucrt-fill.sh "$BASE" "$CANDIDATE"`. Для порівняння релізів укажіть абсолютні шляхи до bin/wine версій 1.0.7 (`BASE`) та 1.0.8 (`CANDIDATE`). Тривалий тест запускається через `python3 -I -B tests/run-ucrt-soak.py "$BASE" "$CANDIDATE"`.
+- [Журнал досліджень FPS у 32-бітному hl.exe](docs/fps-research.md) містить [повторні заміри](docs/fps-research.md#контроль-для-108) та інструкцію для патчів 0019–0021. Варіант E з окремою оптимізацією memset залишається експериментальним. Для порівняння UCRT використайте `sh tests/test-ucrt-slerp.sh "$BASE" "$CANDIDATE"`, лише для варіанта E — `sh tests/test-ucrt-fill.sh "$BASE" "$CANDIDATE"`. Для порівняння релізів укажіть абсолютні шляхи до bin/wine версій 1.0.7 (`BASE`) та 1.1.0 (`CANDIDATE`). Тривалий тест запускається через `python3 -I -B tests/run-ucrt-soak.py "$BASE" "$CANDIDATE"`.
 - Для патча 0011 перевірте незачищений модуль x86_64 командою `sh tests/test-gl-copy.sh /шлях/до/opengl32.so`. Потрібні `otool` та символ `_cs_submit`. [Результати тестів після 1.0.4](docs/stage-4.md#перевірка-оптимізацій-після-104).
 - Для діагностики створіть окремий застосунок командою `sh scripts/build-steam-app.sh "/шлях/Steam Wine FPS.app" "/шлях/до/bin/wine" "/шлях/до/prefix" --fps-test`. Перед зміною ярлика повністю вийдіть зі Steam. Тестовий ярлик запускає CS 1.6 й записує до 120 000 кадрів у `drive_c/CSMac-frames-*.csv`. Перегляньте результат командою `python3 -B scripts/frame_report.py /шлях/до/файла.csv`. Звичайний ярлик вимикає запис кадрів.
 - `./install.sh --verify` перевіряє архіви, підписи й патчі без мережі. Ці перевірки виявляють розбіжності із зафіксованими файлами. Самі по собі вони не гарантують безпечності коду чи автентичності репозиторію.
 - Для поетапної збірки виконайте `./install.sh --unified --deps-only`, потім `./install.sh --unified --build-only`. Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh --unified`, щоб використати готову збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо Valve замінить файл, встановлення зупиниться до перевірки нової версії.
 - Префікс Wine у `~/.cs-run-in-mac-unified/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
 
-Попередні збірки CS Mac перевірено на M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Дві чисті збірки 1.0.8 дали [різні DMG](docs/release.md#перевірка-108). Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
+Попередні збірки CS Mac перевірено на M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Дві чисті збірки 1.1.0 дали [різні DMG](docs/release-110.md). Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
 
 ## Ліцензія
 
@@ -201,7 +201,7 @@ Wine і патчі до нього залишаються під LGPL-2.1-or-lat
 
 ## Локальний експеримент CS2
 
-[Результати та обмеження DXMT](docs/cs2-dxmt.md). Для окремої тестової збірки з уже підготовленими Wine і prefix можна створити ярлик командою `sh scripts/build-steam-app.sh "$HOME/Applications/CS2 Wine.app" "$HOME/wine-work/cs2-lab/dxmt/bin/wine" "$HOME/wine-work/cs2-lab/prefix" --cs2`. Ярлик запускає CS2 у вікні без рамки 1920×1080. Steam стартує з `-silent`. DXMT обмежує лише cs2.exe до 120 FPS. [Заміри FPS і навантаження](docs/cs2-power.md). Ця команда не встановлює DXMT. Публічний DMG 1.0.8 не містить експериментальної збірки. VAC не перевірено.
+[Результати та обмеження DXMT](docs/cs2-dxmt.md). Для окремої тестової збірки з уже підготовленими Wine і prefix можна створити ярлик командою `sh scripts/build-steam-app.sh "$HOME/Applications/CS2 Wine.app" "$HOME/wine-work/cs2-lab/dxmt/bin/wine" "$HOME/wine-work/cs2-lab/prefix" --cs2`. Ярлик запускає CS2 у вікні без рамки 1920×1080. Steam стартує з `-silent`. DXMT обмежує лише cs2.exe до 120 FPS. [Заміри FPS і навантаження](docs/cs2-power.md). Ця команда не встановлює DXMT. VAC не перевірено.
 
 ## Контакти
 
@@ -211,4 +211,4 @@ Wine і патчі до нього залишаються під LGPL-2.1-or-lat
 
 В об’єднаній локальній збірці відкрийте **Steam Wine.app** та виберіть гру в бібліотеці. CS 1.6 і Condition Zero використовують 32-бітний OpenGL. CS2 використовує DXMT з лімітом 120 FPS. Перед переходом з іншої копії Steam завершіть її через меню Steam. Окремі ярлики для запуску ігор не потрібні.
 
-[Складання, результати та обмеження](docs/steam-unified.md). Поточний публічний DMG 1.0.8 містить попередню збірку без DXMT.
+[Заміри прототипу](docs/steam-unified.md) · [Збірка та обмеження релізу](docs/release-110.md)
