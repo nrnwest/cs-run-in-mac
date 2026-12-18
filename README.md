@@ -195,6 +195,8 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 
 Для перевірки плавності CS2 за збереженим журналом Metal HUD виконайте `python3 -B .agents/skills/cs2-mac-research/scripts/analyze.py run.log`. Аналізатор працює без запуску Steam та гри. [Формати журналів, показники й обмеження](.agents/skills/cs2-mac-research/SKILL.md).
 
+Перед тестом окремої копії Steam Wine перевірте її шляхи командою `python3 -B .agents/skills/cs2-mac-research/scripts/isolation.py profiles.json`. [Зразок локального маніфесту](.agents/skills/cs2-mac-research/SKILL.md#перевір-шляхи-steam-wine) охоплює окремі кеші DXMT і Metal.
+
 ## Ліцензія
 
 Створені для проєкту застосунок, скрипти, тести й документація доступні за [ліцензією MIT](LICENSE). Їх можна використовувати, змінювати й поширювати, зокрема з комерційною метою. У всіх копіях або суттєвих частинах зберігайте повідомлення про авторські права **nrnwest** та текст дозволу MIT.

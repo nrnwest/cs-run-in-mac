@@ -1,4 +1,6 @@
 import json
+import os
+import plistlib
 from pathlib import Path
 import subprocess
 import sys
@@ -76,3 +78,73 @@ class ResearchTest(unittest.TestCase):
             log = "".join(batch(f"12:00:00.{t}", i, "10,1," * (n - 1) + "10,1")
                           for n, (t, i) in enumerate(zip(["010", "030", "060"], indexes), 1))
             self.assertEqual(self.analyze(log)["id_gaps"], gaps)
+
+
+class IsolationTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.work, self.lab = [self.profile(name) for name in ("work", "lab")]
+
+    def profile(self, name):
+        root = self.root / name
+        paths = {key: root / key for key in ("launcher", "prefix", "dxmt", "metal")}
+        paths["profile"] = paths["prefix"] / "userdata"
+        for path in paths.values():
+            path.mkdir(parents=True)
+        contents = paths["launcher"] / "Contents"
+        contents.mkdir()
+        (contents / "Info.plist").write_bytes(plistlib.dumps({"SteamWinePrefix": str(paths["prefix"])}))
+        config = paths["profile"] / "cs2_video.txt"
+        config.touch()
+        return dict({k: str(v) for k, v in paths.items()}, settings=[str(config)])
+
+    def check(self, valid=False, observed=True):
+        data = {"work": self.work, "test": self.lab}
+        if observed:
+            data["observed_metal"] = self.lab["metal"] if observed is True else observed
+        manifest = self.root / "profiles.json"
+        manifest.write_text(json.dumps(data))
+        result = subprocess.run([sys.executable, "-B", str(SCRIPT.with_name("isolation.py")), str(manifest)],
+                                capture_output=True, text=True, timeout=10)
+        if valid:
+            self.assertEqual(result.returncode, 0, result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("isolation.py: error:", result.stderr)
+
+    def test_separate(self):
+        self.check(valid=True)
+
+    def test_shared_metal(self):
+        self.lab["metal"] = self.work["metal"]
+        self.check()
+
+    def test_missing_observation(self):
+        self.check(observed=False)
+
+    def test_alias_and_nested_cache(self):
+        alias = self.root / "alias"
+        alias.symlink_to(self.work["profile"])
+        self.lab["dxmt"] = str(alias)
+        self.check()
+
+    def test_hardlinked_config(self):
+        alias = Path(self.lab["profile"]) / "copy.cfg"
+        os.link(self.work["settings"][0], alias)
+        self.lab["settings"] = [str(alias)]
+        self.check()
+
+    def test_wrong_launcher_prefix(self):
+        self.lab["launcher"] = self.profile("other")["launcher"]
+        self.check()
+
+    def test_nested_link_in_cache(self):
+        cache = Path(self.lab["metal"]) / "lib"
+        cache.mkdir()
+        (cache / "functions.data").symlink_to(self.work["settings"][0])
+        self.check()
+
+    def test_mismatched_metal(self):
+        self.check(observed=self.work["metal"])

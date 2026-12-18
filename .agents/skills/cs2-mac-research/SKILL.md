@@ -34,3 +34,35 @@ python3 -B -m unittest discover -s tests -p test_cs2_mac_research.py
 
 - Перевіряй стан власного процесу за PID і приростом журналу щонайменше раз на хвилину. Вимірюй кадри без частих викликів `ioreg`, сканування дисплеїв і запуску утиліт моніторингу. Перевір захист та стан екрана перед серією і після неї. Зберігай необхідні перевірки безпеки. Якщо вони впливають на вимір, познач серію як діагностичну.
 - Для періодичних ривків перевір, чи змінюється їхній період зі зміною інтервалу збору даних. Оціни період і початкове зміщення на першій половині запису. Перевір прогноз на другій половині без підгонки. Порівняй із контрольними серіями до і після опитування. Розділяй вплив окремих утиліт лише за наявності окремих контрольних запусків.
+
+## Перевір шляхи Steam Wine
+
+Запусти `python3 -B .agents/skills/cs2-mac-research/scripts/isolation.py /absolute/path/profiles.json` перед тестом. Тримай маніфест поза Git. Для кожного профілю використовуй наявні абсолютні шляхи. Заповни за зразком.
+
+```json
+{
+  "work": {
+    "launcher": "/work/Steam Wine.app",
+    "prefix": "/work/prefix",
+    "profile": "/work/prefix/drive_c/Steam/userdata",
+    "settings": ["/work/prefix/drive_c/Steam/userdata/cs2_video.txt"],
+    "dxmt": "/work/dxmt",
+    "metal": "/work/dxmt/com.apple.metal"
+  },
+  "test": {
+    "launcher": "/lab/Test.app",
+    "prefix": "/lab/prefix",
+    "profile": "/lab/prefix/drive_c/Steam/userdata",
+    "settings": ["/lab/prefix/drive_c/Steam/userdata/cs2_video.txt"],
+    "dxmt": "/lab/dxmt",
+    "metal": "/lab/metal"
+  },
+  "observed_metal": "/lab/metal"
+}
+```
+
+Переліч усі конфігураційні файли обох профілів. Визнач `observed_metal` незалежно за діагностикою фактичного шляху в тестовому середовищі. Не копіюй сюди бажаний шлях. Якщо підтвердження немає, пропусти поле й залишайся в режимі офлайн.
+
+У DXMT v0.81 [DXMT_SHADER_CACHE_PATH](https://github.com/3Shain/dxmt/blob/v0.81/src/dxmt/dxmt_shader_cache.cpp) задає каталог бази AIR. [DXGI задає кеш Metal окремо](https://github.com/3Shain/dxmt/blob/v0.81/src/dxgi/dxgi.cpp#L53-L61) у `$(getconf DARWIN_USER_CACHE_DIR)dxmt/cs2.exe/com.apple.metal`. У разі відмови можливий системний кеш. Окремий WINEPREFIX сам по собі не ізолює ці дані. Не очищай робочі кеші.
+
+Скрипт перевіряє надані шляхи, SteamWinePrefix тестового Info.plist, файли налаштувань і вкладені посилання в тестових кешах. Він не встановлює походження даних маніфесту. Звір їх із фактичним оточенням, профілем, прив’язками Wine та ціллю ярлика окремо. Код завершення 2 означає невдалу перевірку.
