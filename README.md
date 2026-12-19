@@ -8,14 +8,14 @@ Play CS 1.6 and CS2 on Apple Silicon Macs through Windows Steam and open-source 
 
 ## Option 1 · CS Mac app
 
-**[Download CS Mac 1.1.3 for Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/CS-Mac-1.1.3.dmg)** · Requires macOS 27.2 or later with Rosetta support. Wine is included. CS Mac can install Rosetta with your consent.
+**[Download CS Mac 1.1.4 for Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/CS-Mac-1.1.4.dmg)** · Requires macOS 27.2 or later with Rosetta support. Wine is included. CS Mac can install Rosetta with your consent.
 
 The app is ad hoc signed. It has no Developer ID signature or Apple notarization. macOS may block the first launch.
 
-1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.1.3.dmg: OK`.
+1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.1.4.dmg: OK`.
 
    ```sh
-   cd ~/Downloads && printf '%s  %s\n' '9daa8f5b42de2223c15e32d279fb98a1efc7f19f1ae21df99a38a2456997ba71' 'CS-Mac-1.1.3.dmg' | shasum -a 256 -c -
+   cd ~/Downloads && printf '%s  %s\n' '99d88256c3088efa8a3cc3ec7227db4276fb6acb9ebf5ccf2071b32849f9bcae' 'CS-Mac-1.1.4.dmg' | shasum -a 256 -c -
    ```
 
 2. Open the DMG, drag **CS Mac.app** into **Applications**, then open the installed copy.
@@ -24,17 +24,17 @@ The app is ad hoc signed. It has no Developer ID signature or Apple notarization
 5. On first launch, CS Mac downloads Steam from Valve and checks its SHA-256 and Authenticode signature. The progress window disappears when Steam Setup opens. Keep the default installation folder and finish setup.
 6. Steam opens automatically. Sign in and choose your game in Steam. Next time, open **CS Mac.app** to start Steam or bring its existing window to the front.
 
-To exit CS 1.6 and Condition Zero, use the in-game menu or `quit`. Closing the window can trigger a Steam error. [Build and test results](docs/release-113.md).
+To exit CS 1.6 and Condition Zero, use the in-game menu or `quit`. Closing the window can trigger a Steam error. [Build and test results](docs/release-114.md).
 
-Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. VAC NOT TESTED for 1.1.3. In [earlier tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
+Both launchers enable OpenGL batching for 32-bit `hl.exe`. Frame logging is off by default. VAC NOT TESTED for 1.1.4. In [earlier tests](patches/experimental/README.md), one server stayed connected for 20 minutes without player input. Another disconnected after about 100 seconds with and without the graphics changes. An intermittent `libcef` crash remains unresolved.
 
-[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9) · [Patches](https://github.com/nrnwest/cs-run-in-mac/tree/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9/sources.lock) · [Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/sbom.cdx.json) · [Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/SHA256SUMS) · [All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.3)
+[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/a2112a7aefd43cad759429e1235cf62bc05de2ee) · [Patches](https://github.com/nrnwest/cs-run-in-mac/tree/a2112a7aefd43cad759429e1235cf62bc05de2ee/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/a2112a7aefd43cad759429e1235cf62bc05de2ee/sources.lock) · [Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/sbom.cdx.json) · [Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/SHA256SUMS) · [All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.4)
 
 CS Mac stays in the Dock. Click its icon to reopen Steam. Choose **Quit** from the CS Mac Dock menu or press **⌘Q** while CS Mac is active to close Steam and its Wine session. If a game is running, you can cancel.
 
 **Updating from an earlier version?** Quit Steam and CS Mac, then replace only **CS Mac.app**. Your Steam installation and games stay in the same folder. The update uses available macOS fonts for Chinese, Japanese and Korean text.
 
-The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release-113.md).
+The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source build's prefix. Wine runs with your account's permissions. [Packaging and test notes in Ukrainian](docs/release-114.md).
 
 ## Option 2 · Build from source
 
@@ -88,7 +88,7 @@ We designed this project so you can **check exactly what goes into your Wine bui
 - To build in stages, run `./install.sh --unified --deps-only`, then `./install.sh --unified --build-only`. Neither downloads Steam. Run `./install.sh --unified` afterwards to reuse the completed build and install Steam. The installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file, installation stops until the new version is verified.
 - The Wine prefix at `~/.cs-run-in-mac-unified/prefix` is **not a security sandbox**. The installer removes external drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
 
-I tested earlier builds of Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. Packaging 1.1.3 with two previously built Wine runtimes produced different [DMG files](docs/release-113.md). Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
+I tested earlier builds of Counter-Strike 1.6 on my M4 Pro. Steam login, local and online play, sound, keyboard, and mouse all worked. Two clean builds of 1.1.4 produced different [DMG files](docs/release-114.md). Run `python3 -B -m unittest discover -s tests` to test the project. [Installer test notes in Ukrainian](docs/install-tests.md).
 
 ## License
 
@@ -112,14 +112,14 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 
 ## Варіант 1 · Застосунок CS Mac
 
-**[Завантажити CS Mac 1.1.3 для Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/CS-Mac-1.1.3.dmg)** · Потрібна macOS 27.2 або новіша з підтримкою Rosetta. Wine вже в комплекті. CS Mac може встановити Rosetta за вашою згодою.
+**[Завантажити CS Mac 1.1.4 для Apple Silicon (DMG)](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/CS-Mac-1.1.4.dmg)** · Потрібна macOS 27.2 або новіша з підтримкою Rosetta. Wine вже в комплекті. CS Mac може встановити Rosetta за вашою згодою.
 
 Застосунок має локальний підпис ad hoc. Підпису Developer ID та нотаризації Apple немає. macOS може заблокувати перший запуск.
 
-1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату `CS-Mac-1.1.3.dmg: OK`.
+1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату `CS-Mac-1.1.4.dmg: OK`.
 
    ```sh
-   cd ~/Downloads && printf '%s  %s\n' '9daa8f5b42de2223c15e32d279fb98a1efc7f19f1ae21df99a38a2456997ba71' 'CS-Mac-1.1.3.dmg' | shasum -a 256 -c -
+   cd ~/Downloads && printf '%s  %s\n' '99d88256c3088efa8a3cc3ec7227db4276fb6acb9ebf5ccf2071b32849f9bcae' 'CS-Mac-1.1.4.dmg' | shasum -a 256 -c -
    ```
 
 2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» й відкрийте встановлену копію.
@@ -128,17 +128,17 @@ For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gma
 5. Під час першого запуску CS Mac завантажить Steam із сервера Valve і перевірить SHA-256 та підпис Authenticode. Коли відкриється інсталятор Steam, вікно прогресу зникне. Залиште типовий каталог і завершіть встановлення.
 6. Steam відкриється автоматично. Увійдіть і виберіть гру в Steam. Надалі **CS Mac.app** запускатиме Steam або виводитиме його вікно на передній план.
 
-Для виходу з CS 1.6 і Condition Zero використовуйте меню гри або `quit`. Закриття вікна може спричинити помилку Steam. [Збірка та результати перевірок](docs/release-113.md).
+Для виходу з CS 1.6 і Condition Zero використовуйте меню гри або `quit`. Закриття вікна може спричинити помилку Steam. [Збірка та результати перевірок](docs/release-114.md).
 
-Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. VAC для 1.1.3 не перевіряли. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
+Обидва застосунки групують виклики OpenGL для 32-бітного `hl.exe`. Запис часу кадрів типово вимкнений. VAC для 1.1.4 не перевіряли. Під час [попередніх перевірок](patches/experimental/README.md) один сервер утримував з’єднання 20 хвилин без керування гравцем. Інший розривав його приблизно через 100 секунд з оптимізаціями й без них. Періодичний збій `libcef` залишається невирішеним.
 
-[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9) · [Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/1d3b2f3270250663c00ee2ac4327e5f0e4b53bd9/sources.lock) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/sbom.cdx.json) · [Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.3/SHA256SUMS) · [Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.3)
+[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/a2112a7aefd43cad759429e1235cf62bc05de2ee) · [Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/a2112a7aefd43cad759429e1235cf62bc05de2ee/patches) · [sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/a2112a7aefd43cad759429e1235cf62bc05de2ee/sources.lock) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/sbom.cdx.json) · [Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.4/SHA256SUMS) · [Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.4)
 
 CS Mac залишається в Dock. Натисніть іконку, щоб знову відкрити Steam. Щоб закрити Steam і його сеанс Wine, виберіть **Завершити** в меню іконки CS Mac або натисніть **⌘Q**, коли активний CS Mac. Якщо гра працює, вихід можна скасувати.
 
 **Оновлюєте попередню версію?** Закрийте Steam і CS Mac та замініть тільки **CS Mac.app**. Steam та ігри залишаться в тому самому каталозі. Для китайських, японських і корейських символів застосунок використовує доступні шрифти macOS.
 
-Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-113.md).
+Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-114.md).
 
 ## Варіант 2 · Збірка з вихідного коду
 
@@ -201,7 +201,7 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 - Для поетапної збірки виконайте `./install.sh --unified --deps-only`, потім `./install.sh --unified --build-only`. Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh --unified`, щоб використати готову збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо Valve замінить файл, встановлення зупиниться до перевірки нової версії.
 - Префікс Wine у `~/.cs-run-in-mac-unified/prefix` **не ізолює програми від файлів користувача**. Перед запуском інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
 
-Попередні збірки CS Mac перевірено на M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Пакування 1.1.3 із двома раніше зібраними комплектами Wine дало [різні DMG](docs/release-113.md). Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
+Попередні збірки CS Mac перевірено на M4 Pro. Вхід у Steam, локальна й онлайн-гра, звук, клавіатура та миша працювали без проблем. Дві чисті збірки 1.1.4 дали [різні DMG](docs/release-114.md). Для тестування проєкту запустіть `python3 -B -m unittest discover -s tests`. [Результати перевірки інсталятора](docs/install-tests.md).
 
 Для перевірки плавності CS2 за збереженим журналом Metal HUD виконайте `python3 -B .agents/skills/cs2-mac-research/scripts/analyze.py run.log`. Аналізатор працює без запуску Steam та гри. [Формати журналів, показники й обмеження](.agents/skills/cs2-mac-research/SKILL.md).
 
@@ -225,4 +225,4 @@ Wine і патчі до нього залишаються під LGPL-2.1-or-lat
 
 В об’єднаній локальній збірці відкрийте **Steam Wine.app** та виберіть гру в бібліотеці. CS 1.6 і Condition Zero використовують 32-бітний OpenGL. CS2 використовує DXMT з лімітом 120 FPS. Перед переходом з іншої копії Steam завершіть її через меню Steam. Окремі ярлики для запуску ігор не потрібні.
 
-[Заміри прототипу](docs/steam-unified.md) · [Збірка та обмеження релізу](docs/release-113.md)
+[Заміри прототипу](docs/steam-unified.md) · [Збірка та обмеження релізу](docs/release-114.md)
