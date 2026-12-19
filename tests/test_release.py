@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.1.3')
+        self.assertEqual(release.VERSION, '1.1.4')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_source_archive_includes_research_tools(self):
@@ -154,7 +154,7 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'swiftc'):
                     release.bundle(None, None, out)
             info = plistlib.loads((out / 'image/CS Mac.app/Contents/Info.plist').read_bytes())
-            self.assertEqual(info['CFBundleVersion'], '13')
+            self.assertEqual(info['CFBundleVersion'], '14')
             self.assertEqual(info['CFBundleShortVersionString'], release.VERSION)
 
     def test_dock_lifecycle(self):
@@ -172,8 +172,9 @@ class UnifiedBuildTests(unittest.TestCase):
             directory = Path(tmp) / 'series'
             spec = release.unified_wine(directory)
             self.assertEqual(len(release.LOCK['wine']['patches']), 21)
-            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 22)
-            self.assertEqual(spec['patches'][-1]['file'], '0022-metal-view.patch')
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 25)
+            self.assertEqual(spec['patches'][21]['file'], '0022-metal-view.patch')
+            self.assertEqual(spec['patches'][-1]['file'], '0025-sqrt-zero.patch')
 
     def test_graphics_inputs(self):
         from scripts import release

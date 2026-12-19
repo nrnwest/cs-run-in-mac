@@ -1,0 +1,117 @@
+From 6bd9748acd3fdeedf9f01e50843768d58ec239b3 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Sat, 19 Dec 2026 15:10:19 +0100
+Subject: [PATCH] =?UTF-8?q?dxmt:=20=D1=81=D1=82=D0=B2=D0=BE=D1=80=D1=8E?=
+ =?UTF-8?q?=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BB=D0=B8=D1=88=D0=B5=20=D0=B7?=
+ =?UTF-8?q?=D0=B0=D0=BF=D0=B8=D1=82=D0=B0=D0=BD=D1=96=20=D0=BF=D1=80=D0=B5?=
+ =?UTF-8?q?=D0=B4=D1=81=D1=82=D0=B0=D0=B2=D0=BB=D0=B5=D0=BD=D0=BD=D1=8F=20?=
+ =?UTF-8?q?=D1=82=D0=B0=20=D0=BF=D0=BE=D0=B2=D1=82=D0=BE=D1=80=D0=BD=D0=BE?=
+ =?UTF-8?q?=20=D0=B2=D0=B8=D0=BA=D0=BE=D1=80=D0=B8=D1=81=D1=82=D0=BE=D0=B2?=
+ =?UTF-8?q?=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BA=D0=BB=D1=8E=D1=87=20?=
+ =?UTF-8?q?=D1=84=D0=BE=D1=80=D0=BC=D0=B0=D1=82=D1=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/dxmt/dxmt_texture.cpp | 43 +++++++++++++++++++++++----------------
+ src/dxmt/dxmt_texture.hpp |  6 ++++--
+ 2 files changed, 29 insertions(+), 20 deletions(-)
+
+diff --git a/src/dxmt/dxmt_texture.cpp b/src/dxmt/dxmt_texture.cpp
+index 0e5b4bd..2747da0 100644
+--- a/src/dxmt/dxmt_texture.cpp
++++ b/src/dxmt/dxmt_texture.cpp
+@@ -97,16 +97,18 @@ TextureAllocation::free(){
+ };
+ 
+ void
+-Texture::prepareAllocationViews(TextureAllocation *allocation) {
+-  if (allocation->version_ < 1) {
+-    allocation->cached_view_.push_back(new TextureView(allocation));
+-    allocation->version_ = 1;
++Texture::prepareAllocationViews(TextureAllocation *allocation, unsigned index) {
++  auto &views = allocation->cached_view_;
++  if (views.size() <= index)
++    views.resize(index + 1);
++  if (!index) {
++    views[0] = TextureViewRef(new TextureView(allocation));
++    return;
+   }
+   std::shared_lock<dxmt::shared_mutex> lock(mutex_);
+-  for (unsigned version = allocation->version_; version < version_; version++) {
+-    allocation->cached_view_.push_back(new TextureView(allocation, version, viewDescriptors_[version]));
+-  }
+-  allocation->version_ = version_;
++  auto descriptor = viewDescriptors_[index];
++  lock.unlock();
++  views[index] = TextureViewRef(new TextureView(allocation, index, descriptor));
+ }
+ 
+ TextureViewKey
+@@ -254,8 +256,8 @@ Texture::view(TextureViewKey key) {
+ 
+ TextureView &
+ Texture::view(TextureViewKey key, TextureAllocation* allocation) {
+-  if (unlikely(allocation->version_ != version_)) {
+-    prepareAllocationViews(allocation);
++  if (unlikely(key.index >= allocation->cached_view_.size() || !allocation->cached_view_[key.index])) {
++    prepareAllocationViews(allocation, key.index);
+   }
+   return *allocation->cached_view_[key.index];
+ }
+@@ -311,14 +313,19 @@ TextureViewKey Texture::checkViewUseArray(TextureViewKey key, bool isArray) {
+ 
+ TextureViewKey Texture::checkViewUseFormat(TextureViewKey key, WMTPixelFormat format) {
+   std::shared_lock<dxmt::shared_mutex> shared_lock(mutex_);
+-  auto view = viewDescriptors_[key.index];
+-  shared_lock = {};
+-  if (unlikely(view.format != format)) {
+-    auto new_view_desc = view;
+-    new_view_desc.format = format;
+-    return createView(new_view_desc);
+-  }
+-  return key;
++  if (viewDescriptors_[key.index].format == format)
++    return key;
++  if (last_index_ == key.index && last_format_ == format)
++    return last_key_;
++  auto descriptor = viewDescriptors_[key.index];
++  shared_lock.unlock();
++  descriptor.format = format;
++  auto result = createView(descriptor);
++  std::unique_lock<dxmt::shared_mutex> lock(mutex_);
++  last_index_ = key.index;
++  last_format_ = format;
++  last_key_ = result;
++  return result;
+ }
+ 
+ Rc<TextureAllocation>
+diff --git a/src/dxmt/dxmt_texture.hpp b/src/dxmt/dxmt_texture.hpp
+index ba57499..f8f68e4 100644
+--- a/src/dxmt/dxmt_texture.hpp
++++ b/src/dxmt/dxmt_texture.hpp
+@@ -168,7 +168,6 @@ private:
+ 
+   WMT::Reference<WMT::Texture> obj_;
+   WMT::Reference<WMT::Buffer> buffer_;
+-  uint32_t version_ = 0;
+   Flags<TextureAllocationFlag> flags_;
+   small_vector<TextureViewRef, 4> cached_view_;
+ };
+@@ -292,7 +291,10 @@ public:
+   Texture(unsigned bytes_per_image, unsigned bytes_per_row, const WMTTextureInfo &info, WMT::Device device);
+ 
+ private:
+-  void prepareAllocationViews(TextureAllocation* allocation);
++  void prepareAllocationViews(TextureAllocation* allocation, unsigned index);
++  unsigned last_index_ = ~0u;
++  WMTPixelFormat last_format_{};
++  TextureViewKey last_key_;
+ 
+   WMTTextureInfo info_;
+   unsigned bytes_per_image_ = 0;
+-- 
+2.54.0 (Apple Git-157)
+

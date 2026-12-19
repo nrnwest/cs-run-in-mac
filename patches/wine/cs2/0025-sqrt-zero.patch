@@ -1,0 +1,34 @@
+From a7187aa636b675fdc0e3f638fe796cfb557f9168 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Sat, 19 Dec 2026 15:12:12 +0100
+Subject: [PATCH] =?UTF-8?q?ucrtbase:=20=D0=B7=D0=B1=D0=B5=D1=80=D0=B5?=
+ =?UTF-8?q?=D0=B3=D1=82=D0=B8=20=D0=B7=D0=BD=D0=B0=D0=BA=20=D0=BD=D1=83?=
+ =?UTF-8?q?=D0=BB=D1=8F=20=D0=B2=20=D1=88=D0=B2=D0=B8=D0=B4=D0=BA=D0=BE?=
+ =?UTF-8?q?=D0=BC=D1=83=20=D1=88=D0=BB=D1=8F=D1=85=D1=83=20sqrt=20i386?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/msvcrt/math.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/dlls/msvcrt/math.c b/dlls/msvcrt/math.c
+index cebfcf6..89b3319 100644
+--- a/dlls/msvcrt/math.c
++++ b/dlls/msvcrt/math.c
+@@ -2731,6 +2731,11 @@ void __cdecl __libm_sse2_sqrt_precise(void)
+         UINT64 bits;
+         unsigned int mxcsr;
+         __builtin_memcpy( &bits, &d, sizeof(bits) );
++        if (!(bits & 0x7fffffffffffffffULL))
++        {
++            __asm__ __volatile__( "movq %0,%%xmm0" : : "m" (d) );
++            return;
++        }
+         __asm__ __volatile__( "stmxcsr %0" : "=m" (mxcsr) );
+         if ((mxcsr & 0x7f80) == 0x1f80 && bits >= 0x0010000000000000ULL && bits < 0x7ff0000000000000ULL)
+         {
+-- 
+2.54.0 (Apple Git-157)
+

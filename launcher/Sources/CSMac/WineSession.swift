@@ -88,17 +88,37 @@ struct WineSession {
         }
     }
 
-    func cleanup() {
-        guard let lock, Self.owner(lock: lock) == 0 else { return }
+    func hasGame(rows: String, belongs: (pid_t) -> Bool) -> Bool {
+        rows.split(separator: "\n").contains { row in
+            let fields = row.split(maxSplits: 2, whereSeparator: { $0.isWhitespace })
+            guard fields.count == 3, uid_t(fields[0]) == getuid(),
+                  let pid = pid_t(fields[1]), pid > 1 else { return false }
+            let name = fields[2].lowercased().split(whereSeparator: { $0 == "/" || $0 == "\\" }).last
+            return (name == "hl.exe" || name == "cs2.exe") && belongs(pid)
+        }
+    }
+
+    func gameRunning() -> Bool {
+        guard let rows = processRows() else { return true }
+        return hasGame(rows: rows, belongs: { identity($0) != nil })
+    }
+
+    private func processRows() -> String? {
         let ps = Process(), pipe = Pipe()
         ps.executableURL = URL(fileURLWithPath: "/bin/ps")
         ps.arguments = ["-axww", "-o", "uid=,pid=,comm="]
         ps.standardOutput = pipe
-        guard (try? ps.run()) != nil else { return }
+        guard (try? ps.run()) != nil else { return nil }
         let rows = pipe.fileHandleForReading.readDataToEndOfFile()
         ps.waitUntilExit()
-        guard ps.terminationStatus == 0 else { return }
-        clean(rows: String(decoding: rows, as: UTF8.self), owner: { Self.owner(lock: lock) },
+        guard ps.terminationStatus == 0 else { return nil }
+        return String(decoding: rows, as: UTF8.self)
+    }
+
+    func cleanup() {
+        guard let lock, Self.owner(lock: lock) == 0 else { return }
+        guard let rows = processRows() else { return }
+        clean(rows: rows, owner: { Self.owner(lock: lock) },
               identity: identity, send: { _ = kill($0, SIGTERM) })
     }
 

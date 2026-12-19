@@ -16,9 +16,13 @@ def summarize(rows, foreground):
                   p95_ms=times[math.ceil(0.95 * len(times)) - 1] / 1000,
                   over_20ms=len(slow))
     if slow:
+        for name in ('batch_flush', 'previous_write'):
+            if all(name + '_us' in row for row in slow):
+                result['slow_' + name + '_ms'] = round(mean(r[name + '_us'] for r in slow) / 1000, 3)
         for name in ('swap', 'sync'):
             result['slow_' + name + '_ms'] = round(mean(r[name + '_us'] for r in slow) / 1000, 3)
         result['slow_other_ms'] = round(mean(r['frame_us'] - r['swap_us'] - r['sync_us']
+                                             - r.get('batch_flush_us', 0) - r.get('previous_write_us', 0)
                                              for r in slow) / 1000, 3)
     return result
 

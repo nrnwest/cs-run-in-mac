@@ -16,6 +16,13 @@ final class WineSessionTests: XCTestCase {
         try FileManager.default.removeItem(at: root)
     }
 
+    func testActiveGame() {
+        let session = WineSession(prefix: root, wine: root)
+        let rows = "\(getuid()) 20 C:\\Games\\Half-Life\\hl.exe\n\(getuid()) 21 C:\\Steam\\steam.exe"
+        XCTAssertTrue(session.hasGame(rows: rows, belongs: { $0 == 20 }))
+        XCTAssertFalse(session.hasGame(rows: rows, belongs: { $0 == 21 }))
+    }
+
     func testExactProfileAndRuntime() {
         let path = root.appendingPathComponent("lib/wine/x86_64-unix/wine").path
         let env = "WINEPREFIX=" + prefix.path

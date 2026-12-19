@@ -78,7 +78,14 @@ if let watcher = session.watch(finished: {
     DispatchQueue.main.async { NSApp.terminate(nil) }
 }) {
     let app = NSApplication.shared
-    let delegate = MainActor.assumeIsolated { SessionDelegate(reopen: launchSteam) }
+    let delegate = MainActor.assumeIsolated {
+        SessionDelegate {
+            #if CS_FPS_TEST || CS2_TEST
+            if session.gameRunning() { return }
+            #endif
+            launchSteam()
+        }
+    }
     app.delegate = delegate
     withExtendedLifetime((delegate, watcher)) { app.run() }
     watcher.cancel()

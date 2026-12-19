@@ -1,0 +1,94 @@
+From 0007d0602464c2dc9d1cd502e50179c3735cdc6e Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Sat, 19 Dec 2026 15:12:11 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D1=80=D0=BE=D0=B7=D0=B4=D1=96?=
+ =?UTF-8?q?=D0=BB=D0=B8=D1=82=D0=B8=20=D1=87=D0=B0=D1=81=20=D0=BF=D0=B0?=
+ =?UTF-8?q?=D0=BA=D0=B5=D1=82=D0=B0,=20=D0=BE=D0=B1=D0=BC=D1=96=D0=BD?=
+ =?UTF-8?q?=D1=83=20=D0=B1=D1=83=D1=84=D0=B5=D1=80=D1=96=D0=B2=20=D1=96=20?=
+ =?UTF-8?q?=D0=B7=D0=B0=D0=BF=D0=B8=D1=81=D1=83=20=D0=B6=D1=83=D1=80=D0=BD?=
+ =?UTF-8?q?=D0=B0=D0=BB=D1=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/private.h |  2 +-
+ dlls/opengl32/wgl.c     | 17 ++++++++++++-----
+ 2 files changed, 13 insertions(+), 6 deletions(-)
+
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index 69ae240..83a528c 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -33,7 +33,7 @@
+ struct cs_metrics
+ {
+     HANDLE log;
+-    LONGLONG frequency, last, sync;
++    LONGLONG frequency, last, sync, batch_flush, previous_write;
+     UINT calls, batches, frames, array_draws;
+ };
+ 
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 00b3f24..7339778 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips,batch_flush_us,previous_write_us\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1744,20 +1744,24 @@ static struct cs_metrics *cs_start_metrics(void)
+ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ {
+     struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
+-    char line[224];
++    char line[288];
++    LONGLONG before_write;
+     DWORD written, pid = 0;
+     int len;
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", GetTickCount(),
+-                    (end - m->last) * 1000000 / m->frequency, (end - start) * 1000000 / m->frequency,
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu,%llu\n", GetTickCount(),
++                    (end - m->last) * 1000000 / m->frequency, (end - start - m->batch_flush) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+                     batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0,
+-                    batch ? batch->state_skips : 0 );
++                    batch ? batch->state_skips : 0, m->batch_flush * 1000000 / m->frequency,
++                    m->previous_write * 1000000 / m->frequency );
+     if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = batch->state_skips = 0;
++    before_write = cs_now();
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
++    m->previous_write = cs_now() - before_write;
+     m->last = end;
+     m->calls = m->batches = m->array_draws = m->sync = 0;
+     m->frames++;
+@@ -1877,7 +1881,9 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+             return WINE_UNIX_CALL( code, args );
+         }
+         if (m) m->batches++;
++        if (m && code == unix_wglSwapBuffers) m->batch_flush = cs_now();
+         status = WINE_UNIX_CALL( unix_cs_batch, batch );
++        if (m && code == unix_wglSwapBuffers) m->batch_flush = cs_now() - m->batch_flush;
+         batch->count = 0;
+         batch->checked_context = 0;
+         if (status) return status;
+@@ -1905,6 +1911,7 @@ NTSTATUS cs_dispatch( unsigned int code, void *args )
+     m = NtCurrentTeb()->glReserved1[7];
+     if (code == unix_wglSwapBuffers)
+     {
++        if (m) m->batch_flush = 0;
+         start = cs_now();
+         result = cs_execute( code, args, m );
+         error = GetLastError();
+-- 
+2.54.0 (Apple Git-157)
+

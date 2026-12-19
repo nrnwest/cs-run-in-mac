@@ -1,14 +1,26 @@
 #!/bin/sh
 set -eu
 tool=${CS_MAC_XCRUN:-/usr/bin/xcrun}
+invoke_metal() {
+    if [ -n "${CS_MAC_METAL_BIN:-}" ] && [ "$#" -ge 3 ] && [ "$1 $2" = "-sdk macosx" ]; then
+        case "$3" in
+            metal|metallib)
+                binary="$CS_MAC_METAL_BIN/$3"
+                shift 3
+                exec "$binary" "$@"
+                ;;
+        esac
+    fi
+    exec "$tool" "$@"
+}
 if [ "$#" -ge 7 ] && [ "$1 $2 $3 $4 $6" = "-sdk macosx metal -o -c" ]; then
     case "$7" in
         */air_msad.metal|*/air_samplepos.metal|*/air_tessellation.metal)
             output=$5
             source=$7
             shift 7
-            exec "$tool" -sdk macosx metal -o "$output" -c -x metal - "$@" < "$source"
+            invoke_metal -sdk macosx metal -o "$output" -c -x metal - "$@" < "$source"
             ;;
     esac
 fi
-exec "$tool" "$@"
+invoke_metal "$@"

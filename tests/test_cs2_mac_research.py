@@ -57,6 +57,15 @@ class ResearchTest(unittest.TestCase):
         self.assertEqual(r["power"]["cpu_w"], 2)
         self.assertTrue(r["warnings"])
 
+    def test_offset(self):
+        log = ''.join(batch(f'12:00:0{i}.000', i, '1000,3') for i in range(1, 5))
+        power = ''.join(sample(f'12:00:0{i}', i, i * 1000) for i in range(2, 7))
+        r = self.analyze(log, power=power)
+        self.assertTrue(any('зміщ' in warning for warning in r['warnings']))
+        self.assertEqual(r['power']['seconds'], 2)
+        self.assertEqual(r['frames'], 2)
+        self.analyze(log, power=sample('12:00:10', 1, 0) + sample('12:00:11', 2, 1), error=True)
+
     def test_gaps(self):
         r = self.analyze(batch("12:00:00.010", 1, "10,1") + batch("12:00:02.000", 8, "10,1"))
         self.assertEqual(r["frames"], 2)
@@ -100,8 +109,10 @@ class IsolationTest(unittest.TestCase):
         config.touch()
         return dict({k: str(v) for k, v in paths.items()}, settings=[str(config)])
 
-    def check(self, valid=False, observed=True):
+    def check(self, valid=False, observed=True, dxmt=True):
         data = {"work": self.work, "test": self.lab}
+        if dxmt:
+            data["observed_dxmt"] = self.lab["dxmt"] if dxmt is True else dxmt
         if observed:
             data["observed_metal"] = self.lab["metal"] if observed is True else observed
         manifest = self.root / "profiles.json"
@@ -116,6 +127,10 @@ class IsolationTest(unittest.TestCase):
 
     def test_separate(self):
         self.check(valid=True)
+
+    def test_bad_dxmt(self):
+        self.check(dxmt=False)
+        self.check(dxmt=self.work["dxmt"])
 
     def test_shared_metal(self):
         self.lab["metal"] = self.work["metal"]

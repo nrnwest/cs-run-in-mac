@@ -541,6 +541,27 @@
           "origin": "CS Mac, експеримент CS2",
           "license": "LGPL-2.1-or-later",
           "sha256": "bcf4f2b7a6b0aaf3a62fbe6e4b842a5e97038ee418bcc97cfa06f8235bbdb800"
+        },
+        {
+          "file": "0023-frame-measurement.patch",
+          "commit": "0007d0602464c2dc9d1cd502e50179c3735cdc6e",
+          "origin": "CS Mac, Wine 11.0 після 0022-metal-view.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "6931f5676f9a6879a6637041ff56ef6137ba78c8f4735fa0d47f2c913b35a709"
+        },
+        {
+          "file": "0024-state-pairs.patch",
+          "commit": "c3778a9fdb827136cfabcd4b8decf707dd7474b6",
+          "origin": "CS Mac, Wine 11.0 після 0023-frame-measurement.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "fc0723a3f294dca87870d3d4de4e964ae67c5d8af88e1b62e33d71f022cb8c85"
+        },
+        {
+          "file": "0025-sqrt-zero.patch",
+          "commit": "a7187aa636b675fdc0e3f638fe796cfb557f9168",
+          "origin": "CS Mac, Wine 11.0 після 0024-state-pairs.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "aaf7d1e962cb492322855b0e8e6a3aefe218252b70ed4dfb5567db6c14b83ead"
         }
       ]
     },
@@ -563,6 +584,20 @@
           "origin": "CS Mac, DXMT v0.81 після 0001-metal-view.patch",
           "license": "LGPL-2.1-or-later",
           "sha256": "320f9f67c367158edd6ff54d5834094f966904723072fd89cdd4e12895bbfabe"
+        },
+        {
+          "file": "0003-worker-shutdown.patch",
+          "commit": "d96465a758bd4ef81e0b530a6313951cc516ee14",
+          "origin": "CS Mac, DXMT v0.81 після 0002-skip-release-hud.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "507699996c8c3eb2be30bf6920bd4db7b405cefff048c0d8ad9876ce1aee5588"
+        },
+        {
+          "file": "0004-texture-views.patch",
+          "commit": "6bd9748acd3fdeedf9f01e50843768d58ec239b3",
+          "origin": "CS Mac, DXMT v0.81 після 0003-worker-shutdown.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "7195fd88aeadfd5dcda70ebc72b4b5a2651296c96d962016c415e323f205ccdb"
         }
       ],
       "name": "dxmt",

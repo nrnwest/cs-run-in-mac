@@ -53,6 +53,8 @@ def check_cache(root):
 def check(data):
     work = profile(data["work"])
     test = profile(data["test"], test=True)
+    if not existing(data["observed_dxmt"]).samefile(data["test"]["dxmt"]):
+        raise ValueError("Фактичний шлях DXMT відрізняється від тестового")
     if not existing(data["observed_metal"]).samefile(data["test"]["metal"]):
         raise ValueError("Фактичний шлях Metal відрізняється від тестового")
     if any(inside(a, b) or inside(b, a) for a in test for b in work):

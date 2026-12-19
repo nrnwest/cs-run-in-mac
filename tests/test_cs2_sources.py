@@ -45,3 +45,23 @@ class CS2Sources(unittest.TestCase):
         self.assertIn('x86_64-w64-windows-gnu', config['binaries']['cpp'])
         self.assertEqual(config['host_machine']['system'], "'windows'")
         self.assertEqual(config['host_machine']['cpu_family'], "'x86_64'")
+
+    def test_mounted_metal(self):
+        import subprocess
+        import tempfile
+        wrapper = Path(__file__).resolve().parents[1] / 'scripts/cs2/tools/xcrun'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for tool in ('metal', 'metallib'):
+                probe = root / tool
+                probe.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\ncat\n')
+                probe.chmod(0o700)
+                source = root / 'air_msad.metal'
+                source.write_text('shader')
+                args = ['-o', 'out', '-c', str(source)] if tool == 'metal' else ['-o', 'out', 'a.air']
+                result = subprocess.run([wrapper, '-sdk', 'macosx', tool, *args], cwd=root,
+                                        input='', text=True, capture_output=True,
+                                        env={'CS_MAC_METAL_BIN': tmp, 'CS_MAC_XCRUN': '/usr/bin/false'})
+                self.assertEqual(result.returncode, 0)
+                self.assertEqual(result.stdout.splitlines(), ['-o', 'out', '-c', '-x', 'metal', '-', 'shader']
+                                 if tool == 'metal' else args)

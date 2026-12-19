@@ -63,7 +63,7 @@ def read_hud(path, start, end):
             previous = t, index, len(pairs)
             for interval, gpu in reversed(pairs):
                 if start <= round(t, 6) < end:
-                    rows.append((interval, gpu))
+                    rows.append((interval, gpu, round(t, 6)))
                 t -= interval / 1000
     if not rows:
         raise ValueError("У вибраному інтервалі немає кадрів")
@@ -95,25 +95,42 @@ def read_power(path, start, end, warnings):
         raise ValueError("Потрібні принаймні два виміри енергії")
     duration = rows[-1][1] - rows[0][1]
     joules = (rows[-1][2] - rows[0][2]) / 1e9
-    if rows[0][0] != start or rows[-1][0] != end:
+    if (start, end) != (0, 86400) and (rows[0][0] != start or rows[-1][0] != end):
         warnings.add("Межі вимірів енергії та вибраного інтервалу різні")
-    return dict(cpu_w=joules / duration, cpu_j=joules, seconds=duration,
+    return dict(start=rows[0][0], end=rows[-1][0], cpu_w=joules / duration, cpu_j=joules, seconds=duration,
                 peak_footprint_bytes=max(row[3] for row in rows))
 
 
 def analyze(args):
     start, end = window(args.session)
     rows, ids, gaps = read_hud(args.log, start, end)
-    frames, gpu = zip(*rows)
+    warnings = set()
+    power = read_power(args.power, start, end, warnings) if args.power else None
+    if power:
+        first = min(t - interval / 1000 for interval, _, t in rows)
+        last = max(t for _, _, t in rows)
+        if abs(first - power["start"]) > .05 or abs(last - power["end"]) > .05:
+            warnings.add("Часові межі HUD та енергії зміщені")
+        if last <= power["start"] or first >= power["end"]:
+            raise ValueError("Журнали не мають спільного інтервалу")
+        if not args.session:
+            lo, hi = max(round(first, 6), power["start"]), min(last, power["end"])
+            power = read_power(args.power, lo, hi, warnings)
+        aligned = [row for row in rows if round(row[2] - row[0] / 1000, 6) >= power["start"]
+                   and row[2] <= power["end"]]
+        if not aligned:
+            raise ValueError("У спільному інтервалі немає повних кадрів")
+        if len(aligned) != len(rows):
+            warnings.add("Відкинуто кадри поза межами вимірів енергії")
+        rows = aligned
+    frames, gpu, _ = zip(*rows)
     ordered = sorted(frames)
     n = len(frames)
     duration = math.fsum(frames) / 1000
-    warnings = set()
     if ids or gaps:
         warnings.add("Перевірте нумерацію та час пакетів HUD")
     if args.session and abs(duration - (end - start)) > 0.05:
         warnings.add("Сума інтервалів кадрів відрізняється від тривалості сеансу")
-    power = read_power(args.power, start, end, warnings) if args.power else None
     if power and abs(power["seconds"] - duration) > 0.05:
         warnings.add("Тривалість вимірів енергії та кадрів різна")
     return dict(frames=n, seconds=duration, fps=n / duration,

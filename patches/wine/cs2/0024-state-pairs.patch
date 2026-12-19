@@ -1,0 +1,60 @@
+From c3778a9fdb827136cfabcd4b8decf707dd7474b6 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Sat, 19 Dec 2026 15:12:12 +0100
+Subject: [PATCH] =?UTF-8?q?opengl32:=20=D0=BF=D1=80=D0=BE=D0=BF=D1=83?=
+ =?UTF-8?q?=D1=81=D1=82=D0=B8=D1=82=D0=B8=20=D0=BF=D0=BE=D0=B2=D1=82=D0=BE?=
+ =?UTF-8?q?=D1=80=20=D1=81=D1=82=D0=B0=D0=BD=D1=83=20=D1=87=D0=B5=D1=80?=
+ =?UTF-8?q?=D0=B5=D0=B7=20=D0=BD=D0=B5=D0=B7=D0=B0=D0=BB=D0=B5=D0=B6=D0=BD?=
+ =?UTF-8?q?=D1=83=20=D0=BA=D0=BE=D0=BC=D0=B0=D0=BD=D0=B4=D1=83?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ dlls/opengl32/unix_wgl.c | 17 ++++++++++++++---
+ 1 file changed, 14 insertions(+), 3 deletions(-)
+
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 315b123..cb16a08 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -3150,22 +3150,33 @@ NTSTATUS cs_submit( void *args )
+             {
+             case unix_glDepthMask:
+             case unix_glBlendFunc:
+-                if (i + 1 < count && cmd[1].code == code)
++            {
++                const struct cs_command *next;
++                if (i + 1 >= count) break;
++                next = cmd + 1;
++                if (next->code != code && i + 2 < count && cmd[2].code == code &&
++                    ((code == unix_glDepthMask && next->code == unix_glBlendFunc &&
++                      ((next->data[0] == GL_ONE && next->data[1] == GL_ZERO) ||
++                       (next->data[0] == GL_SRC_ALPHA && next->data[1] == GL_ONE_MINUS_SRC_ALPHA))) ||
++                     (code == unix_glBlendFunc && next->code == unix_glDepthMask)))
++                    next++;
++                if (next->code == code)
+                 {
+                     if (code == unix_glDepthMask)
+                     {
+-                        if (*(const GLboolean *)cmd->data != *(const GLboolean *)cmd[1].data) break;
++                        if (*(const GLboolean *)cmd->data != *(const GLboolean *)next->data) break;
+                     }
+                     else
+                     {
+                         if (!((cmd->data[0] == GL_ONE && cmd->data[1] == GL_ZERO) ||
+                               (cmd->data[0] == GL_SRC_ALPHA && cmd->data[1] == GL_ONE_MINUS_SRC_ALPHA))) break;
+-                        if (memcmp( cmd->data, cmd[1].data, 2 * sizeof(UINT) )) break;
++                        if (memcmp( cmd->data, next->data, 2 * sizeof(UINT) )) break;
+                     }
+                     if (batch->timing) batch->state_skips++;
+                     continue;
+                 }
+                 break;
++            }
+             case CS_VERTEX_RGB:
+             case CS_VERTEX_RGBA:
+             {
+-- 
+2.54.0 (Apple Git-157)
+

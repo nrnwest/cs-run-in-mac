@@ -57,11 +57,12 @@ python3 -B -m unittest discover -s tests -p test_cs2_mac_research.py
     "dxmt": "/lab/dxmt",
     "metal": "/lab/metal"
   },
+  "observed_dxmt": "/lab/dxmt",
   "observed_metal": "/lab/metal"
 }
 ```
 
-Переліч усі конфігураційні файли обох профілів. Визнач `observed_metal` незалежно за діагностикою фактичного шляху в тестовому середовищі. Не копіюй сюди бажаний шлях. Якщо підтвердження немає, пропусти поле й залишайся в режимі офлайн.
+Переліч усі конфігураційні файли обох профілів. Визнач `observed_dxmt` за фактичним каталогом відкритої БД шейдерів. Визнач `observed_metal` незалежно за діагностикою фактичного шляху в тестовому середовищі. Не копіюй сюди бажаний шлях. Якщо підтвердження немає, пропусти поле й залишайся в режимі офлайн.
 
 У DXMT v0.81 [DXMT_SHADER_CACHE_PATH](https://github.com/3Shain/dxmt/blob/v0.81/src/dxmt/dxmt_shader_cache.cpp) задає каталог бази AIR. [DXGI задає кеш Metal окремо](https://github.com/3Shain/dxmt/blob/v0.81/src/dxgi/dxgi.cpp#L53-L61) у `$(getconf DARWIN_USER_CACHE_DIR)dxmt/cs2.exe/com.apple.metal`. У разі відмови можливий системний кеш. Окремий WINEPREFIX сам по собі не ізолює ці дані. Не очищай робочі кеші.
 

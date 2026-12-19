@@ -1,0 +1,83 @@
+From d96465a758bd4ef81e0b530a6313951cc516ee14 Mon Sep 17 00:00:00 2001
+From: nrnwest <nrnwest@gmail.com>
+Date: Sat, 19 Dec 2026 15:09:54 +0100
+Subject: [PATCH] =?UTF-8?q?dxmt:=20=D1=81=D0=B8=D0=BD=D1=85=D1=80=D0=BE?=
+ =?UTF-8?q?=D0=BD=D1=96=D0=B7=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D0=B7=D0=B0?=
+ =?UTF-8?q?=D0=B2=D0=B5=D1=80=D1=88=D0=B5=D0=BD=D0=BD=D1=8F=20=D0=BF=D0=BE?=
+ =?UTF-8?q?=D1=82=D0=BE=D0=BA=D1=96=D0=B2=20=D1=96=20=D0=BF=D1=80=D0=BE?=
+ =?UTF-8?q?=D0=B1=D1=83=D0=B4=D0=B6=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BB?=
+ =?UTF-8?q?=D0=B8=D1=88=D0=B5=20=D0=B7=D0=B0=20=D0=BD=D0=B0=D1=8F=D0=B2?=
+ =?UTF-8?q?=D0=BD=D0=BE=D1=81=D1=82=D1=96=20=D0=BF=D1=80=D0=BE=D0=B4=D0=BE?=
+ =?UTF-8?q?=D0=B2=D0=B6=D0=B5=D0=BD=D1=8C?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ src/d3d11/d3d11_pipeline_cache.cpp |  3 +--
+ src/dxmt/dxmt_tasks.hpp            | 19 ++++++++++++-------
+ 2 files changed, 13 insertions(+), 9 deletions(-)
+
+diff --git a/src/d3d11/d3d11_pipeline_cache.cpp b/src/d3d11/d3d11_pipeline_cache.cpp
+index ec17d04..8508663 100644
+--- a/src/d3d11/d3d11_pipeline_cache.cpp
++++ b/src/d3d11/d3d11_pipeline_cache.cpp
+@@ -190,8 +190,6 @@ class PipelineCache : public MTLD3D11PipelineCacheBase {
+ 
+   ShaderCache& scache_;
+ 
+-  task_scheduler<ThreadpoolWork *> scheduler_;
+-
+   MTLD3D11Device *device;
+   StateObjectCache<D3D11_BLEND_DESC1, IMTLD3D11BlendState> blend_states;
+ 
+@@ -216,6 +214,7 @@ class PipelineCache : public MTLD3D11PipelineCacheBase {
+ 
+   std::unordered_map<ManagedShader, std::unique_ptr<MTLCompiledComputePipeline>> pipelines_cs_;
+   dxmt::mutex mutex_cs_;
++  task_scheduler<ThreadpoolWork *> scheduler_;
+ 
+   CachedSM50Shader *CreateShader(const void *pBytecode,
+                                  uint32_t BytecodeLength) {
+diff --git a/src/dxmt/dxmt_tasks.hpp b/src/dxmt/dxmt_tasks.hpp
+index 6762d47..d44969a 100644
+--- a/src/dxmt/dxmt_tasks.hpp
++++ b/src/dxmt/dxmt_tasks.hpp
+@@ -56,7 +56,10 @@ template <typename Task> task_scheduler<Task>::task_scheduler() {
+ }
+ 
+ template <typename Task> task_scheduler<Task>::~task_scheduler() {
+-  destroyed.store(true);
++  {
++    std::unique_lock<dxmt::mutex> lock(worker_mutex_);
++    destroyed.store(true);
++  }
+   worker_cond_.notify_all();
+ 
+   for (auto &worker : workers_) {
+@@ -107,14 +110,16 @@ task_scheduler<Task>::worker_func() {
+           task_continuation_.erase(range.first, range.second);
+           task_trait.set_done(continuation);
+         }
+-        {
+-          std::unique_lock<dxmt::mutex> lock(worker_mutex_);
+-          for (auto &task : continuation_buffer) {
+-            task_continuation_queue_.push(task);
++        if (!continuation_buffer.empty()) {
++          {
++            std::unique_lock<dxmt::mutex> lock(worker_mutex_);
++            for (auto &task : continuation_buffer) {
++              task_continuation_queue_.push(task);
++            }
+           }
++          worker_cond_.notify_all();
++          continuation_buffer.clear();
+         }
+-        worker_cond_.notify_all();
+-        continuation_buffer.clear();
+       } else {
+         std::unique_lock<dxmt::mutex> lock(deps_mutex_);
+         // spurious dependency
+-- 
+2.54.0 (Apple Git-157)
+

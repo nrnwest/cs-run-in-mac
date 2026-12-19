@@ -38,6 +38,8 @@ The app keeps its own Steam installation under `~/Library/Application Support/CS
 
 ## Option 2 · Build from source
 
+[CS Mac 1.1.4 build instructions and Metal compiler selection](docs/release-114.md#компілятор-metal)
+
 This option creates a **Steam Wine.app** desktop shortcut. It can be used independently of the DMG.
 
 You need an Apple Silicon Mac, internet access and the game in your Steam library. For CS2, install Metal Toolchain in Xcode → Settings → Components. The [tested tool versions](docs/steam-unified.md) matter for the DXMT build. Use your regular macOS account. Your home directory path must have no spaces.
@@ -139,6 +141,8 @@ CS Mac залишається в Dock. Натисніть іконку, щоб �
 Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-113.md).
 
 ## Варіант 2 · Збірка з вихідного коду
+
+[Збірка CS Mac 1.1.4 і вибір компілятора Metal](docs/release-114.md#компілятор-metal)
 
 Цей варіант створює ярлик **Steam Wine.app** на робочому столі й працює незалежно від DMG.
 
