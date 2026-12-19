@@ -19,3 +19,18 @@
 [Джерела, ліцензії, параметри та SHA-256](../sources.lock) · [Патчі Wine](../patches/wine/series) · [Продовження серії](../patches/wine/cs2/series) · [Патчі DXMT](../patches/dxmt/series) · [Збірка](../scripts/wine.py) · [Пакування](../scripts/release.py)
 
 Середовище збірки на цьому Mac — macOS 27.2.1, Xcode 27.3 (27C47), SDK macOS 27.3, Apple Clang 21.0.0, Apple Metal 32023.928, MinGW GCC 16.2.0 та Python 3.9.6. Перевірка джерел, 138 тестів Python і 30 тестів Swift пройшли. Ігри й VAC у цьому релізі не перевіряли.
+
+## Результати двох збірок
+
+[Коміт](https://github.com/nrnwest/cs-run-in-mac/commit/ee0e6881d84acdffac6412caa80cfa8ce1da49f2) · [Реліз](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.5) · [Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/manifest.json) · [SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/sbom.cdx.json) · [SHA256SUMS](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/SHA256SUMS)
+
+Збірки A і B виконано в окремих чистих каталогах одного Mac. До пакування обидва winemac.so мали SHA-256 `610f1202ca732087e1390ea1463f14031fc1dcf4813d2d685ab65ce0cfcbaec3`. З 1674 пар файлів Wine у 1475 відрізняються шляхи, у 130 з них також час COFF. Після нормалізації часу, контрольної суми PE та шляхів інших розбіжностей не виявлено. Для DXMT відрізнявся лише winemetal.dll через шлях і контрольну суму PE.
+
+Архіви вихідного коду ідентичні. У підписаних застосунках відрізняються 1551 з 1824 файлів. Обидва образи перевірено через hdiutil, змонтовано лише для читання та звірено з маніфестами й підписами. Бітової відтворюваності DMG не досягнуто.
+
+| DMG | SHA-256 |
+|---|---|
+| A, опублікований | `e20909a1a4cee626f1f210efd904957f9b7762a165c47c1909cc3131c937b21e` |
+| B, контрольний | `c8251036419031d5b6b0f6f154ebc9a37e2abd679692cc78db6d7d405362042d` |
+
+Усі сім файлів із GitHub збіглися побайтово з локальними копіями A. Завантажений DMG пройшов hdiutil verify.
