@@ -562,6 +562,13 @@
           "origin": "CS Mac, Wine 11.0 після 0024-state-pairs.patch",
           "license": "LGPL-2.1-or-later",
           "sha256": "aaf7d1e962cb492322855b0e8e6a3aefe218252b70ed4dfb5567db6c14b83ead"
+        },
+        {
+          "file": "0026-steam-dock.patch",
+          "commit": "2eb0f29e313157108d31d4f09aedad22e26048bc",
+          "origin": "CS Mac, Wine 11.0, cs-mac/11.0-rc115 після 0025-sqrt-zero.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "05522db669df3b46568d1e84e536b4d460cbbb544f4157e0848a2c589da75c36"
         }
       ]
     },

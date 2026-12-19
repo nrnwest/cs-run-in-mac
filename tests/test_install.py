@@ -175,7 +175,7 @@ class InstallTests(unittest.TestCase):
                 tools.assert_called_once()
                 dxmt.assert_called_once()
                 build.assert_called_once()
-                self.assertEqual(len(build.call_args.args[1]['patches']), 25)
+                self.assertEqual(len(build.call_args.args[1]['patches']), 26)
                 self.assertTrue(build.call_args.kwargs['portable'])
                 self.assertTrue(steam.call_args.kwargs['unified'])
                 self.assertEqual(steam.call_args.args[1].name, 'wine')
