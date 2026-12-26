@@ -156,6 +156,13 @@
         "origin": "Локальна гілка Wine experiment/hl32-acos",
         "license": "LGPL-2.1-or-later",
         "sha256": "33643db39929c9f0517a357d6e4a884f94b62fae10afafadfb3330c26b4afa71"
+      },
+      {
+        "file": "0027-server-registry-save.patch",
+        "commit": "9f8bb038f76eb04a9e641ff483d83e13f06f3e5a",
+        "origin": "Запропоновано sivefunc, гілка Wine cs-mac/11.0 після 0021-ucrtbase-inline.patch",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "f9a608bb4daf58612405f1442532eff13324b78376eaa06d0b68e67503c1d53a"
       }
     ],
     "key_sha256": "fad908cc5b1dcea3c0e34c0d97ac8c3ee1589c5fc76aa900c000a1522687d7a3",
@@ -533,7 +540,7 @@
   },
   "cs2": {
     "wine": {
-      "base": "5462184bb4a1296e2b98588edc636b1ed50743f8",
+      "base": "9f8bb038f76eb04a9e641ff483d83e13f06f3e5a",
       "patches": [
         {
           "file": "0022-metal-view.patch",
