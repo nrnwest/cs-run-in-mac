@@ -171,11 +171,11 @@ class UnifiedBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / 'series'
             spec = release.unified_wine(directory)
-            self.assertEqual(len(release.LOCK['wine']['patches']), 21)
-            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 26)
-            self.assertEqual(spec['patches'][21]['file'], '0022-metal-view.patch')
-            self.assertEqual(spec['patches'][-2]['file'], '0025-sqrt-zero.patch')
-            self.assertEqual(spec['patches'][-1]['file'], '0026-steam-dock.patch')
+            lock = release.LOCK
+            groups = [lock['wine']['patches'], lock['cs2']['wine']['patches'], lock.get('extra', {}).get('patches', [])]
+            self.assertEqual(spec['patches'], sum(groups, []))
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), len(spec['patches']))
+            self.assertEqual([p['file'][:4] for p in groups[1]], ['0022', '0023', '0024', '0025', '0026'])
 
     def test_graphics_inputs(self):
         from scripts import release

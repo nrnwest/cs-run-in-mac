@@ -51,7 +51,7 @@ Path(os.environ['HOME'], 'result').write_text(json.dumps([
 import json, os, sys
 from pathlib import Path
 keys = ['WINEPREFIX', 'WINE_CS_FRAMES', 'DXMT_CONFIG', 'WINE_CS_GL_BATCH',
-        'WINE_CS_GL_STREAM', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE']
+        'WINE_CS_GL_STREAM', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE', 'WINE_CS_GL_THREAD']
 Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in keys], sys.argv[1:]]))
 """)
             wine.chmod(0o700)
@@ -61,7 +61,7 @@ Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in
             subprocess.run([app / 'Contents/MacOS/SteamWine'], check=True, timeout=15,
                            env=dict(os.environ, HOME=folder, WINE_CS_FRAMES='1', DXMT_CONFIG='old'))
             self.assertEqual(json.loads((home / 'result').read_text()), [
-                [str(prefix), None, '[cs2.exe];d3d11.preferredMaxFrameRate = 120', '1', '1', '1', '1'],
+                [str(prefix), None, '[cs2.exe];d3d11.preferredMaxFrameRate = 120', '1', '1', '1', '1', '1'],
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu'],
             ])
             info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
