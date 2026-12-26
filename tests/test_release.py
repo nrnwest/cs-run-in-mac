@@ -14,7 +14,7 @@ class ReleaseTests(unittest.TestCase):
         from scripts.patches import verified_series
         spec = json.loads((ROOT / 'sources.lock').read_text())['wine']
         patches = verified_series(ROOT / 'patches/wine', spec['patches'])
-        self.assertEqual([name[:4] for name, _ in patches], ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021'])
+        self.assertEqual([name[:4] for name, _ in patches], ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0034'])
         with tempfile.TemporaryDirectory() as tmp:
             makefile = Path(tmp) / 'Makefile'
             makefile.write_text('i386_CFLAGS = -g -O2\n')
@@ -171,11 +171,11 @@ class UnifiedBuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp) / 'series'
             spec = release.unified_wine(directory)
-            self.assertEqual(len(release.LOCK['wine']['patches']), 21)
-            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 26)
-            self.assertEqual(spec['patches'][21]['file'], '0022-metal-view.patch')
-            self.assertEqual(spec['patches'][-2]['file'], '0025-sqrt-zero.patch')
-            self.assertEqual(spec['patches'][-1]['file'], '0026-steam-dock.patch')
+            lock = release.LOCK
+            groups = [lock['wine']['patches'], lock['cs2']['wine']['patches'], lock.get('extra', {}).get('patches', [])]
+            self.assertEqual(spec['patches'], sum(groups, []))
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), len(spec['patches']))
+            self.assertEqual([p['file'][:4] for p in groups[1]], ['0022', '0023', '0024', '0025', '0026'])
 
     def test_graphics_inputs(self):
         from scripts import release
