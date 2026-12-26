@@ -18,10 +18,13 @@ class ReleaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             makefile = Path(tmp) / 'Makefile'
             makefile.write_text('i386_CFLAGS = -g -O2\n')
-            wine.configure_gl(makefile, spec)
-            self.assertEqual(makefile.read_text().splitlines()[-1],
+            wine.configure_sse(makefile, spec)
+            sound = ' '.join(f'dlls/dsound/i386-windows/{name}.o' for name in
+                             ('buffer', 'dsound', 'dsound_convert', 'mixer', 'primary', 'sound3d'))
+            self.assertEqual([line for line in makefile.read_text().splitlines()[1:] if line], [
                              'dlls/opengl32/i386-windows/thunks.o dlls/opengl32/i386-windows/wgl.o: '
-                             'i386_CFLAGS += -msse2 -mfpmath=sse')
+                             'i386_CFLAGS += -msse2 -mfpmath=sse',
+                             sound + ': i386_CFLAGS += -msse2 -mfpmath=sse'])
 
     def test_portable(self):
         spec = json.loads((ROOT / 'sources.lock').read_text())['wine']

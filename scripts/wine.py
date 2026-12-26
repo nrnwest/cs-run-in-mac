@@ -70,15 +70,23 @@ def fetch(root, spec):
     return archive
 
 
-def configure_gl(makefile, spec):
-    flags = spec.get('opengl32_i386_flags')
-    if not flags:
-        return
-    if flags != ['-msse2', '-mfpmath=sse']:
-        raise ValueError('Непідтримувані параметри OpenGL')
-    targets = 'dlls/opengl32/i386-windows/thunks.o dlls/opengl32/i386-windows/wgl.o'
-    with makefile.open('a') as output:
-        print(f"\n{targets}: i386_CFLAGS += {' '.join(flags)}", file=output)
+# Файли i386 з обчисленнями, які в Rosetta повільні без SSE2.
+SSE_OBJECTS = {
+    'opengl32': ('thunks', 'wgl'),
+    'dsound': ('buffer', 'dsound', 'dsound_convert', 'mixer', 'primary', 'sound3d'),
+}
+
+
+def configure_sse(makefile, spec):
+    for library, names in SSE_OBJECTS.items():
+        flags = spec.get(library + '_i386_flags')
+        if not flags:
+            continue
+        if flags != ['-msse2', '-mfpmath=sse']:
+            raise ValueError(f'Непідтримувані параметри {library}')
+        targets = ' '.join(f'dlls/{library}/i386-windows/{name}.o' for name in names)
+        with makefile.open('a') as output:
+            print(f"\n{targets}: i386_CFLAGS += {' '.join(flags)}", file=output)
 
 
 def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/wine',
@@ -158,7 +166,7 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
                 if status:
                     raise subprocess.CalledProcessError(status, command)
             if command == configure:
-                configure_gl(work / 'Makefile', spec)
+                configure_sse(work / 'Makefile', spec)
             if command == configure and gnutls is not None:
                 config = (work / 'include/config.h').read_text().splitlines()
                 soname = env['ac_cv_lib_soname_gnutls']
@@ -172,6 +180,7 @@ def build(root, spec, *, freetype=None, gnutls=None, patch_dir=REPO / 'patches/w
              work / 'dlls/wow64cpu/x86_64-windows/wow64cpu.dll',
              *work.glob('dlls/opengl32/*-windows/opengl32.dll'),
              *work.glob('dlls/opengl32/opengl32.so'),
+             *work.glob('dlls/dsound/i386-windows/dsound.dll'),
              *work.glob('dlls/kernelbase/*-windows/kernelbase.dll')]
     manifest = {
         'wine': spec, 'commands': commands,
