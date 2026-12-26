@@ -343,7 +343,7 @@ def package(root):
     })
     run('git', '-C', ROOT, 'archive', '--format=tar.gz', '--prefix=cs-run-in-mac/',
         '-o', dist / (TITLE + '-source.tar.gz'), commit, 'launcher', 'scripts', 'config', 'tests',
-        'sources', 'verification', 'patches', 'licenses', 'LICENSE', 'sources.lock', 'README.md',
+        'sources', 'verification', 'patches', 'licenses', 'LICENSE', 'sources.lock', 'README.md', 'README.uk.md',
         'install.sh', 'docs', '.agents/skills/plan-loop', '.agents/skills/cs2-mac-research')
     for name in TOOLS:
         shutil.copyfile(tools / name, dist / name)

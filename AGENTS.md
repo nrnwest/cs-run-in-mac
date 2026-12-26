@@ -27,7 +27,7 @@
 ## Збірка та розробка
 
 Перевіряйте джерела через `./install.sh --verify`, тести через `python3 -B -m unittest discover -s tests`. Оновлюйте
-README після зміни команд. Записуйте фактичні версії toolchain, build flags і результати.
+README.md та README.uk.md після зміни команд. Записуйте фактичні версії toolchain, build flags і результати.
 
 ## Тестування
 
