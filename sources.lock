@@ -689,6 +689,13 @@
         "origin": "sivefunc, Wine branch cs-mac/11.0 after 0026-steam-dock.patch",
         "license": "LGPL-2.1-or-later",
         "sha256": "48d1f86e903264336917728dd0e278b5e89f60c43fcc0a9ffd66000e2949a40e"
+      },
+      {
+        "file": "0033-winemac-own-space.patch",
+        "commit": "b7b34a9c82c40d63c5576d53a90ff3b69b04b759",
+        "origin": "sivefunc, Wine branch cs-mac/11.0 after 0026-steam-dock.patch",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "91f1728ccb08d7fd2387e0216759043c674516096ffe4ecd396155e5cd961d99"
       }
     ]
   }

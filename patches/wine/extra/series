@@ -3,3 +3,4 @@
 0030-opengl32-join.patch
 0031-opengl32-thread.patch
 0032-server-priority.patch
+0033-winemac-own-space.patch

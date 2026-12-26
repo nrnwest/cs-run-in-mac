@@ -47,6 +47,7 @@ extension LauncherTests {
         XCTAssertEqual(command.env["WINE_CS_GL_INDEXED"], "1")
         XCTAssertEqual(command.env["WINE_CS_GL_STATE"], "1")
         XCTAssertEqual(command.env["WINE_CS_GL_THREAD"], "1")
+        XCTAssertEqual(command.env["WINE_CS_SPACE"], "1")
         XCTAssertNil(command.env["WINE_CS_FRAMES"])
         XCTAssertEqual(command.env["WINEDEBUG"], "-all")
         XCTAssertNil(command.env["SSH_AUTH_SOCK"])
