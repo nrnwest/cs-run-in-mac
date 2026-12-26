@@ -289,7 +289,10 @@ def unified_spec():
     extra = LOCK['cs2']['wine']
     if extra['base'] != base['patches'][-1]['commit']:
         raise ValueError('Неправильна база патча DXMT')
-    return dict(base, patches=base['patches'] + extra['patches'])
+    more = LOCK['extra']
+    if more['base'] != extra['patches'][-1]['commit']:
+        raise ValueError('Wrong base for patches/wine/extra')
+    return dict(base, patches=base['patches'] + extra['patches'] + more['patches'])
 
 
 def unified_wine(directory):
@@ -297,7 +300,8 @@ def unified_wine(directory):
     directory.mkdir()
     source = ROOT / 'patches/wine'
     for folder, entries in [(source, LOCK['wine']['patches']),
-                            (source / 'cs2', LOCK['cs2']['wine']['patches'])]:
+                            (source / 'cs2', LOCK['cs2']['wine']['patches']),
+                            (source / 'extra', LOCK['extra']['patches'])]:
         for name, data in install.patches.verified_series(folder, entries):
             (directory / name).write_bytes(data)
     (directory / 'series').write_text(''.join(p['file'] + '\n' for p in spec['patches']))

@@ -56,7 +56,7 @@ Path(os.environ['HOME'], 'result.json').write_text(json.dumps([
             wine.write_text("""#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
-flags = ['WINE_CS_FRAMES', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE', 'WINE_CS_GL_BATCH', 'WINE_CS_GL_STREAM', 'WINEDEBUG', 'DXMT_CONFIG']
+flags = ['WINE_CS_FRAMES', 'WINE_CS_SPACE', 'WINE_CS_GL_THREAD', 'WINE_CS_GL_INDEXED', 'WINE_CS_GL_STATE', 'WINE_CS_GL_BATCH', 'WINE_CS_GL_STREAM', 'WINEDEBUG', 'DXMT_CONFIG']
 Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in flags], sys.argv[1:]]))
 """)
             wine.chmod(0o700)
@@ -68,7 +68,7 @@ Path(os.environ['HOME'], 'result').write_text(json.dumps([[os.getenv(k) for k in
             subprocess.run([str(app / 'Contents/MacOS/SteamWine')], check=True, timeout=15,
                            env=dict(os.environ, HOME=name))
             self.assertEqual(json.loads((home / 'result').read_text()), [
-                ['1', '1', '1', '1', '1', '-all', os.getenv('DXMT_CONFIG')],
+                ['1', '1', '1', '1', '1', '1', '1', '-all', os.getenv('DXMT_CONFIG')],
                 [r'C:\Program Files (x86)\Steam\steam.exe', '-cef-disable-gpu', '-applaunch', '10'],
             ])
 

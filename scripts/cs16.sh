@@ -16,7 +16,8 @@ if [ ! -x "$wine" ]; then
     export WINEPREFIX="$HOME/wine-work/steam-dev-11"
 fi
 export WINE_CS_STEAM_GPU=1
-export WINE_CS_GL_BATCH=1 WINE_CS_GL_STREAM=1 WINE_CS_GL_INDEXED=1 WINE_CS_GL_STATE=1
+export WINE_CS_GL_BATCH=1 WINE_CS_GL_STREAM=1 WINE_CS_GL_INDEXED=1 WINE_CS_GL_STATE=1 WINE_CS_GL_THREAD=1
+export WINE_CS_SPACE=1
 unset WINE_CS_FRAMES
 export WINEDEBUG=-all
 export WINEDLLOVERRIDES='mscoree,mshtml,gameoverlayrenderer='

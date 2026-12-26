@@ -1,0 +1,43 @@
+From e4bf38b3de1c0e87a4cad06f2a1fa90fb6c22169 Mon Sep 17 00:00:00 2001
+From: sivefunc <sivefunc@tuta.io>
+Date: Fri, 25 Dec 2026 19:52:55 -0400
+Subject: [PATCH] server: run at the priority of the app in front
+
+Every Windows program waits for this process.
+---
+ server/main.c | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/server/main.c b/server/main.c
+index 46419a0..db1260b 100644
+--- a/server/main.c
++++ b/server/main.c
+@@ -28,6 +28,11 @@
+ #include <stdlib.h>
+ #include <sys/time.h>
+ #include <unistd.h>
++#ifdef __APPLE__
++#include <pthread.h>
++#include <mach/mach.h>
++#include <mach/thread_policy.h>
++#endif
+ #ifdef HAVE_SYS_RESOURCE_H
+ # include <sys/resource.h>
+ #endif
+@@ -266,6 +271,13 @@ int main( int argc, char *argv[] )
+     init_directories( load_intl_file() );
+     init_threading();
+     init_registry();
++#ifdef __APPLE__
++    /* every program waits for this process, so a busy Mac must not keep it waiting. Same level as the app in front. */
++    {
++        struct thread_precedence_policy policy = { 16 };    /* 31 + 16 = 47 */
++        thread_policy_set( pthread_mach_thread_np( pthread_self() ), THREAD_PRECEDENCE_POLICY, (thread_policy_t)&policy, THREAD_PRECEDENCE_POLICY_COUNT );
++    }
++#endif
+     main_loop();
+     return 0;
+ }
+-- 
+2.56.1
+

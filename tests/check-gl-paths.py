@@ -5,7 +5,7 @@ from pathlib import Path
 
 root = Path(sys.argv[1]) / 'dlls/opengl32'
 unix = (root / 'unix_wgl.c').read_text()
-group = unix.split('static UINT cs_draw_group(', 1)[1].split('NTSTATUS cs_submit(', 1)[0]
+group = unix.split('static UINT cs_draw_group(', 1)[1].split('static NTSTATUS cs_draw(', 1)[0]
 assert 'cs_three_groups(' in group.split('indices[used++]', 1)[0], 'Індекси обчислюються до перевірки трьох груп'
 source = """
 typedef unsigned int UINT;

@@ -1,0 +1,290 @@
+From b642317c6a7e9f541b6291ec28048e7ba10a6686 Mon Sep 17 00:00:00 2001
+From: sivefunc <sivefunc@tuta.io>
+Date: Fri, 25 Dec 2026 19:44:42 -0400
+Subject: [PATCH] opengl32: draw neighbouring groups of hl.exe with one call
+
+---
+ dlls/opengl32/unix_wgl.c | 239 ++++++++++++++++++++++++++++++++++++++-
+ 1 file changed, 238 insertions(+), 1 deletion(-)
+
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index cb16a08..4143775 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -39,6 +39,8 @@
+ 
+ #include "unixlib.h"
+ #include "unix_private.h"
++#include <dlfcn.h>
++#include <time.h>
+ #include "cs_batch.h"
+ 
+ #include "wine/debug.h"
+@@ -3117,6 +3119,229 @@ static DECLSPEC_NOINLINE UINT cs_draw_indexed( const struct opengl_funcs *gl, co
+     return end;
+ }
+ 
++/* Joins neighbouring glBegin/glEnd groups into one glDrawElements. Every kind of vertex CS 1.6 uses is taken: position with
++ * any of two texture coordinates, a colour and a normal. Values set before the first vertex and never again stay as OpenGL's
++ * current ones, so a group that would need an unknown current value ends the run. */
++enum { CS_TEX0 = 1, CS_TEX1 = 2, CS_COLOR = 4, CS_NORMAL = 8 };
++struct cs_joined { GLfloat pos[3], tex0[2], tex1[2], color[4], normal[3]; };
++struct cs_now { UINT have; struct cs_joined v; };
++
++static BOOL cs_attribute( const struct cs_command *cmd, struct cs_now *now )
++{
++    const GLubyte *b = (const GLubyte *)cmd->data;
++    UINT k;
++    switch (cmd->code)
++    {
++    case unix_glTexCoord2f: memcpy( now->v.tex0, cmd->data, 8 ); now->have |= CS_TEX0; return TRUE;
++    case unix_glMultiTexCoord2f:
++    case unix_glMultiTexCoord2fARB:
++        if (cmd->data[0] == GL_TEXTURE0) { memcpy( now->v.tex0, cmd->data + 1, 8 ); now->have |= CS_TEX0; return TRUE; }
++        if (cmd->data[0] == GL_TEXTURE1) { memcpy( now->v.tex1, cmd->data + 1, 8 ); now->have |= CS_TEX1; return TRUE; }
++        return FALSE;
++    case unix_glColor4f: memcpy( now->v.color, cmd->data, 16 ); now->have |= CS_COLOR; return TRUE;
++    case unix_glColor3f: memcpy( now->v.color, cmd->data, 12 ); now->v.color[3] = 1.0f; now->have |= CS_COLOR; return TRUE;
++    case unix_glColor4ub: for (k = 0; k < 4; k++) now->v.color[k] = b[k] / 255.0f; now->have |= CS_COLOR; return TRUE;
++    case unix_glNormal3f: memcpy( now->v.normal, cmd->data, 12 ); now->have |= CS_NORMAL; return TRUE;
++    }
++    return FALSE;
++}
++
++/* What is known to be set, from the orders of this batch alone: it starts unknown, and only orders in the batch can change it.
++ * An order that sets what is already set is left out, so the groups around it can still be joined. */
++struct cs_state
++{
++    INT unit;                       /* -1 unknown */
++    struct { UINT texture, env; BYTE texture_known, env_known, enabled; } unit_state[4];
++    BYTE caps[8];                   /* 0 unknown, 1 off, 2 on */
++};
++static int cs_cap( UINT cap )
++{
++    switch (cap)
++    {
++    case GL_BLEND: return 0; case GL_ALPHA_TEST: return 1; case GL_DEPTH_TEST: return 2; case GL_CULL_FACE: return 3;
++    case GL_FOG: return 4; case GL_POLYGON_OFFSET_FILL: return 5;
++    }
++    return -1;
++}
++/* Takes one order into account. TRUE: it changes nothing. */
++static BOOL cs_repeated( struct cs_state *st, const struct cs_command *cmd )
++{
++    BYTE on;
++    int cap;
++    BOOL same;
++    switch (cmd->code)
++    {
++    case unix_glActiveTextureARB:
++        cap = cmd->data[0] - GL_TEXTURE0;
++        if (cap < 0 || cap > 3) { st->unit = -1; return FALSE; }
++        same = st->unit == cap;
++        st->unit = cap;
++        return same;
++    case unix_glBindTexture:
++        if (cmd->data[0] != GL_TEXTURE_2D || st->unit < 0) { if (st->unit < 0) for (cap = 0; cap < 4; cap++) st->unit_state[cap].texture_known = 0; return FALSE; }
++        same = st->unit_state[st->unit].texture_known && st->unit_state[st->unit].texture == cmd->data[1];
++        st->unit_state[st->unit].texture = cmd->data[1];
++        st->unit_state[st->unit].texture_known = 1;
++        return same;
++    case unix_glTexEnvf:
++        if (st->unit < 0) { for (cap = 0; cap < 4; cap++) st->unit_state[cap].env_known = 0; return FALSE; }
++        if (cmd->data[0] != GL_TEXTURE_ENV || cmd->data[1] != GL_TEXTURE_ENV_MODE) return FALSE;
++        same = st->unit_state[st->unit].env_known && st->unit_state[st->unit].env == cmd->data[2];
++        st->unit_state[st->unit].env = cmd->data[2];
++        st->unit_state[st->unit].env_known = 1;
++        return same;
++    case unix_glEnable:
++    case unix_glDisable:
++        on = cmd->code == unix_glEnable ? 2 : 1;
++        if (cmd->data[0] == GL_TEXTURE_2D)
++        {
++            if (st->unit < 0) { for (cap = 0; cap < 4; cap++) st->unit_state[cap].enabled = 0; return FALSE; }
++            same = st->unit_state[st->unit].enabled == on;
++            st->unit_state[st->unit].enabled = on;
++            return same;
++        }
++        if ((cap = cs_cap( cmd->data[0] )) < 0) return FALSE;
++        same = st->caps[cap] == on;
++        st->caps[cap] = on;
++        return same;
++    }
++    return FALSE;
++}
++
++/* Wine fills these in only when the game asks for them, so they come from macOS */
++static void (*cs_client_texture)( GLenum );
++static void (*cs_active_texture)( GLenum );
++static void (*cs_multi_texture)( GLenum, GLfloat, GLfloat );
++static BOOL cs_load(void)
++{
++    if (!cs_client_texture) cs_client_texture = dlsym( RTLD_DEFAULT, "glClientActiveTexture" );
++    if (!cs_multi_texture) cs_multi_texture = dlsym( RTLD_DEFAULT, "glMultiTexCoord2f" );
++    if (!cs_active_texture) cs_active_texture = dlsym( RTLD_DEFAULT, "glActiveTexture" );
++    return cs_client_texture && cs_multi_texture && cs_active_texture;
++}
++
++static DECLSPEC_NOINLINE UINT cs_join( const struct opengl_funcs *gl, const struct cs_command *cmd, UINT count, BOOL *checked, BOOL *enabled,
++                                       struct cs_state *real )
++{
++    static __thread struct cs_joined *verts;
++    static __thread GLushort *indices;
++    struct cs_now now = { 0 }, done;
++    UINT i = 0, end = 0, nv = 0, ni = 0, groups = 0, base = 0;
++    struct cs_state st = *real, kept = *real;
++
++    if (!verts && !(verts = malloc( CS_GROUP_CAPACITY * sizeof(*verts) ))) return 0;
++    if (!indices && !(indices = malloc( 3 * CS_GROUP_CAPACITY * sizeof(*indices) ))) return 0;
++    done = now;
++    for (;;)
++    {
++        UINT mode, first = nv, n = nv, k, had = ni;
++        for (; i < count && cmd[i].code != unix_glBegin; i++)
++        {
++            if (cs_attribute( cmd + i, &now )) continue;
++            if (!groups) break;
++            /* the choice of texture unit is put off: what matters is where it ends */
++            if (cmd[i].code == unix_glActiveTextureARB && st.unit >= 0 && cmd[i].data[0] - GL_TEXTURE0 < 4) { cs_repeated( &st, cmd + i ); continue; }
++            if (!cs_repeated( &st, cmd + i )) break;
++        }
++        if (i >= count || cmd[i].code != unix_glBegin) break;
++        mode = cmd[i++].data[0];
++        if (mode != GL_TRIANGLES && mode != GL_TRIANGLE_STRIP && mode != GL_TRIANGLE_FAN && mode != GL_POLYGON && mode != GL_QUADS) break;
++        for (; i < count && cmd[i].code != unix_glEnd; i++)
++        {
++            if (cs_attribute( cmd + i, &now )) continue;
++            if (cmd[i].code >= CS_VERTEX_RGB)
++            {
++                struct cs_vertex v;
++                if (i + 1 >= count) break;
++                memcpy( &v, (const BYTE *)(cmd + i) + sizeof(UINT), sizeof(v) );
++                memcpy( now.v.tex0, v.tex, sizeof(v.tex) );
++                memcpy( now.v.color, v.color, sizeof(v.color) );
++                if (cmd[i].code == CS_VERTEX_RGB) now.v.color[3] = 1.0f;
++                memcpy( now.v.pos, v.pos, sizeof(v.pos) );
++                now.have |= CS_TEX0 | CS_COLOR;
++                i++;
++            }
++            else if (cmd[i].code == unix_glVertex3f) memcpy( now.v.pos, cmd[i].data, 12 );
++            else break;
++            if (!n) base = now.have;
++            else if (now.have != base) break;
++            verts[n++] = now.v;
++        }
++        if (i >= count || cmd[i].code != unix_glEnd) break;
++        i++;
++        switch (mode)
++        {
++        case GL_TRIANGLES:
++            for (k = first; k + 2 < n; k += 3) { indices[ni++] = k; indices[ni++] = k + 1; indices[ni++] = k + 2; }
++            break;
++        case GL_TRIANGLE_STRIP:
++            for (k = first + 2; k < n; k++) { UINT odd = (k - first) & 1; indices[ni++] = k - 2 + odd; indices[ni++] = k - 1 - odd; indices[ni++] = k; }
++            break;
++        case GL_TRIANGLE_FAN:
++            for (k = first + 2; k < n; k++) { indices[ni++] = first; indices[ni++] = k - 1; indices[ni++] = k; }
++            break;
++        case GL_POLYGON:    /* its colour with flat shading is the first corner's */
++            for (k = first + 2; k < n; k++) { indices[ni++] = k - 1; indices[ni++] = k; indices[ni++] = first; }
++            break;
++        case GL_QUADS:
++            for (k = first; k + 3 < n; k += 4)
++            {
++                indices[ni++] = k; indices[ni++] = k + 1; indices[ni++] = k + 3;
++                indices[ni++] = k + 1; indices[ni++] = k + 2; indices[ni++] = k + 3;
++            }
++            break;
++        }
++        if (ni == had && n > first) { /* fewer corners than a surface needs: OpenGL draws nothing */ }
++        nv = n;
++        end = i;
++        done = now;
++        kept = st;
++        groups++;
++    }
++    if (groups < 2 || !ni) return 0;
++    if (!*checked)
++    {
++        *checked = TRUE;
++        *enabled = cs_arrays_available( gl ) && gl->p_glNormalPointer && gl->p_glDisableClientState && gl->p_glNormal3f && cs_load();
++    }
++    if (!*enabled) return 0;
++
++    gl->p_glPushClientAttrib( GL_CLIENT_VERTEX_ARRAY_BIT );
++    gl->p_glVertexPointer( 3, GL_FLOAT, sizeof(*verts), verts->pos );
++    gl->p_glEnableClientState( GL_VERTEX_ARRAY );
++    if (base & CS_COLOR) { gl->p_glColorPointer( 4, GL_FLOAT, sizeof(*verts), verts->color ); gl->p_glEnableClientState( GL_COLOR_ARRAY ); }
++    else gl->p_glDisableClientState( GL_COLOR_ARRAY );
++    if (base & CS_NORMAL) { gl->p_glNormalPointer( GL_FLOAT, sizeof(*verts), verts->normal ); gl->p_glEnableClientState( GL_NORMAL_ARRAY ); }
++    cs_client_texture( GL_TEXTURE1 );
++    if (base & CS_TEX1)
++    {
++        gl->p_glTexCoordPointer( 2, GL_FLOAT, sizeof(*verts), verts->tex1 );
++        gl->p_glEnableClientState( GL_TEXTURE_COORD_ARRAY );
++    }
++    else gl->p_glDisableClientState( GL_TEXTURE_COORD_ARRAY );
++    cs_client_texture( GL_TEXTURE0 );
++    if (base & CS_TEX0) { gl->p_glTexCoordPointer( 2, GL_FLOAT, sizeof(*verts), verts->tex0 ); gl->p_glEnableClientState( GL_TEXTURE_COORD_ARRAY ); }
++    else gl->p_glDisableClientState( GL_TEXTURE_COORD_ARRAY );
++    gl->p_glDrawElements( GL_TRIANGLES, ni, GL_UNSIGNED_SHORT, indices );
++    gl->p_glPopClientAttrib();
++    if (kept.unit != real->unit && kept.unit >= 0) cs_active_texture( GL_TEXTURE0 + kept.unit );
++    *real = kept;
++    /* leave the current values as the last group left them */
++    if (done.have & CS_COLOR) gl->p_glColor4f( done.v.color[0], done.v.color[1], done.v.color[2], done.v.color[3] );
++    if (done.have & CS_TEX0) gl->p_glTexCoord2f( done.v.tex0[0], done.v.tex0[1] );
++    if (done.have & CS_TEX1) cs_multi_texture( GL_TEXTURE1, done.v.tex1[0], done.v.tex1[1] );
++    if (done.have & CS_NORMAL) gl->p_glNormal3f( done.v.normal[0], done.v.normal[1], done.v.normal[2] );
++    return end;
++}
++
++static BOOL cs_joining(void)
++{
++    static int on = -1;
++    if (on < 0) { const char *v = getenv( "WINE_CS_GL_JOIN" ); on = !v ? 1 : *v == '2' ? 2 : *v != '0'; }
++    if (on == 2) return (time( NULL ) / 3) & 1;    /* a test: 3 seconds each way */
++    return on;
++}
++
+ #endif
+ 
+ NTSTATUS cs_submit( void *args )
+@@ -3125,6 +3350,7 @@ NTSTATUS cs_submit( void *args )
+     struct cs_batch *batch = args;
+     UINT i, count = batch->count, next_group = 0;
+     BOOL indexed = batch->indexed, checked = FALSE;
++    struct cs_state state = { .unit = -1 };
+     UINT64 context = 0;
+     const struct opengl_funcs *funcs = NULL;
+     NTSTATUS status;
+@@ -3146,6 +3372,7 @@ NTSTATUS cs_submit( void *args )
+         if (funcs)
+         {
+             GLfloat value[4];
++            if (cs_joining() && cs_repeated( &state, cmd )) { if (batch->timing) batch->state_skips++; continue; }
+             switch (code)
+             {
+             case unix_glDepthMask:
+@@ -3194,7 +3421,17 @@ NTSTATUS cs_submit( void *args )
+                 continue;
+             }
+             case unix_glBegin:
+-                if (indexed && i >= next_group)
++                if (indexed && cs_joining())
++                {
++                    UINT consumed = cs_join( funcs, cmd, count - i, &checked, &indexed, &state );
++                    if (consumed)
++                    {
++                        if (batch->timing) batch->indexed_draws++;
++                        i += consumed - 1;
++                        continue;
++                    }
++                }
++                else if (indexed && i >= next_group)
+                 {
+                     UINT skip, consumed = cs_draw_group( funcs, cmd, count - i, &checked, &indexed, &skip, batch );
+                     next_group = i + skip;
+-- 
+2.56.1
+
