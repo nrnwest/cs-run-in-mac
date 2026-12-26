@@ -19,3 +19,4 @@
 0019-ucrtbase-acos.patch
 0020-ucrtbase-zero.patch
 0021-ucrtbase-inline.patch
+0027-server-registry-save.patch
