@@ -1,15 +1,15 @@
-From b7b34a9c82c40d63c5576d53a90ff3b69b04b759 Mon Sep 17 00:00:00 2001
+From adc9bcd104b60c91a428d0b6cb0de2c6e3a1b82e Mon Sep 17 00:00:00 2001
 From: sivefunc <sivefunc@tuta.io>
-Date: Fri, 25 Dec 2026 20:53:01 -0400
+Date: Fri, 25 Dec 2026 21:47:41 -0400
 Subject: [PATCH] winemac: a borderless game gets its own full-screen space
 
-Only hl.exe and cstrike_win64.exe started with -noborder, and only with WINE_CS_SPACE=1. If the player leaves full screen, the window stays as a plain borderless one.
+Only hl.exe and cstrike_win64.exe started with -noborder, and only with WINE_CS_SPACE=1. If the player leaves full screen, the window stays as a plain borderless one. While the game holds the mouse there is no pointer.
 ---
  dlls/winemac.drv/cocoa_app.h    |  4 ++
- dlls/winemac.drv/cocoa_app.m    | 19 +++++++++
+ dlls/winemac.drv/cocoa_app.m    | 96 ++++++++++++++++++++++++++++++++-
  dlls/winemac.drv/cocoa_window.h |  2 +
- dlls/winemac.drv/cocoa_window.m | 74 +++++++++++++++++++++++++++++++++
- 4 files changed, 99 insertions(+)
+ dlls/winemac.drv/cocoa_window.m | 74 +++++++++++++++++++++++++
+ 4 files changed, 175 insertions(+), 1 deletion(-)
 
 diff --git a/dlls/winemac.drv/cocoa_app.h b/dlls/winemac.drv/cocoa_app.h
 index 85d252a..e40f93a 100644
@@ -29,7 +29,7 @@ index 85d252a..e40f93a 100644
  @interface WineApplication : NSApplication
  {
 diff --git a/dlls/winemac.drv/cocoa_app.m b/dlls/winemac.drv/cocoa_app.m
-index f53d3fe..dd423a2 100644
+index f53d3fe..ec80ac0 100644
 --- a/dlls/winemac.drv/cocoa_app.m
 +++ b/dlls/winemac.drv/cocoa_app.m
 @@ -732,6 +732,7 @@ - (void) updateFullscreenWindows
@@ -40,7 +40,96 @@ index f53d3fe..dd423a2 100644
          [self updateFullscreenWindows];
          [self adjustWindowLevels];
      }
-@@ -972,6 +973,23 @@ - (void) hideCursor
+@@ -926,8 +927,67 @@ - (BOOL) areDisplaysCaptured
+         return ([originalDisplayModes count] > 0 || displaysCapturedForFullscreen);
+     }
+ 
++    static BOOL emptyIsCurrent;
++
++    /* A pointer with nothing in it. */
++    static NSCursor* emptyCursor(void)
++    {
++        static NSCursor* empty;
++        if (!empty)
++        {
++            NSBitmapImageRep* rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:16 pixelsHigh:16 bitsPerSample:8
++                                                                       samplesPerPixel:4 hasAlpha:YES isPlanar:NO
++                                                                        colorSpaceName:NSCalibratedRGBColorSpace bytesPerRow:64 bitsPerPixel:32];
++            NSImage* image = [[NSImage alloc] initWithSize:NSMakeSize(16, 16)];
++            memset([rep bitmapData], 0, 64 * 16);
++            [image addRepresentation:rep];
++            empty = [[NSCursor alloc] initWithImage:image hotSpot:NSZeroPoint];
++            [image release];
++            [rep release];
++        }
++        return empty;
++    }
++
++    static BOOL mouseIsHeld;
++    static NSTimeInterval lastWarp, firstMoveAfterWarp;
++    static int warpsInARow;
++
++    /* The game has the mouse: it keeps it in a spot of a few points, or puts it back in the middle all the time. In its menus it does neither. */
++    - (BOOL) gameHoldsMouse
++    {
++        if (!wants_own_space() || ![NSApp isActive]) return FALSE;
++        if (self.clippingCursor)
++        {
++            CGRect rect = clipCursorHandler.cursorClipRect;
++            if (rect.size.width <= 16 && rect.size.height <= 16) return TRUE;
++        }
++        return mouseIsHeld;
++    }
++
+     - (void) updateCursor:(BOOL)force
+     {
++        /* A game in its own space. CS 1.6 can keep the mouse in the middle without asking for the pointer to be hidden, so the arrow stayed over
++         * the game. While the game holds the mouse or wants no pointer, it is hidden and also empty. */
++        if ((clientWantsCursorHidden || [self gameHoldsMouse]) && wants_own_space() && [NSApp isActive])
++        {
++            static NSTimeInterval last;
++            NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
++
++            if (!cursorHidden)
++            {
++                [NSCursor hide];
++                cursorHidden = TRUE;
++            }
++            if (force || cursorIsCurrent || now - last > 0.25 || [NSCursor currentCursor] != emptyCursor())
++            {
++                [emptyCursor() set];
++                emptyIsCurrent = TRUE;
++                last = now;
++            }
++            cursorIsCurrent = FALSE;
++            return;
++        }
++
+         if (force || lastTargetWindow)
+         {
+             if (clientWantsCursorHidden && !cursorHidden)
+@@ -940,6 +1000,7 @@ - (void) updateCursor:(BOOL)force
+             {
+                 [cursor set];
+                 cursorIsCurrent = TRUE;
++                emptyIsCurrent = FALSE;
+             }
+ 
+             if (!clientWantsCursorHidden && cursorHidden)
+@@ -950,10 +1011,11 @@ - (void) updateCursor:(BOOL)force
+         }
+         else
+         {
+-            if (cursorIsCurrent)
++            if (cursorIsCurrent || emptyIsCurrent)
+             {
+                 [[NSCursor arrowCursor] set];
+                 cursorIsCurrent = FALSE;
++                emptyIsCurrent = FALSE;
+             }
+             if (cursorHidden)
+             {
+@@ -972,6 +1034,24 @@ - (void) hideCursor
          }
      }
  
@@ -48,7 +137,8 @@ index f53d3fe..dd423a2 100644
 +     * Here it still counts as hidden, so nobody would ask again. */
 +    - (void) hideCursorAgain
 +    {
-+        if (!cursorHidden || ![NSApp isActive]) return;
++        if (![NSApp isActive] || !(clientWantsCursorHidden || [self gameHoldsMouse])) return;
++        [self updateCursor:TRUE];
 +        [NSCursor unhide];
 +        [NSCursor hide];
 +    }
@@ -64,7 +154,48 @@ index f53d3fe..dd423a2 100644
      - (void) unhideCursor
      {
          if (clientWantsCursorHidden)
-@@ -2158,6 +2176,7 @@ - (void) setRetinaMode:(BOOL)mode
+@@ -1147,6 +1227,12 @@ - (void) handleCommandTab
+     - (BOOL) setCursorPosition:(CGPoint)pos
+     {
+         BOOL ret;
++        NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
++
++        warpsInARow = now - lastWarp < 0.5 ? warpsInARow + 1 : 1;
++        if (warpsInARow >= 3) mouseIsHeld = TRUE;
++        lastWarp = now;
++        firstMoveAfterWarp = 0;
+ 
+         if ([windowsBeingDragged count])
+             ret = FALSE;
+@@ -1229,6 +1315,7 @@ - (BOOL) startClippingCursor:(CGRect)rect
+         [self setCursorPosition:NSPointToCGPoint([self flippedMouseLocation:[NSEvent mouseLocation]])];
+ 
+         [self updateWindowsForCursorClipping];
++        if (wants_own_space()) [self updateCursor:TRUE];
+ 
+         return TRUE;
+     }
+@@ -1244,6 +1331,7 @@ - (BOOL) stopClippingCursor
+         lastSetCursorPositionTime = [[NSProcessInfo processInfo] systemUptime];
+ 
+         [self updateWindowsForCursorClipping];
++        if (wants_own_space()) [self updateCursor:TRUE];
+ 
+         return TRUE;
+     }
+@@ -1330,6 +1418,11 @@ - (void) handleMouseMove:(NSEvent*)anEvent
+     {
+         WineWindow* targetWindow;
+         BOOL drag = [anEvent type] != NSEventTypeMouseMoved;
++        NSTimeInterval now = [[NSProcessInfo processInfo] systemUptime];
++
++        /* it moves and nobody puts it back: it is free */
++        if (!firstMoveAfterWarp) firstMoveAfterWarp = now;
++        else if (now - firstMoveAfterWarp > 0.3) mouseIsHeld = FALSE;
+ 
+         if ([windowsBeingDragged count])
+             targetWindow = nil;
+@@ -2158,6 +2251,7 @@ - (void) setRetinaMode:(BOOL)mode
       */
      - (void)applicationDidBecomeActive:(NSNotification *)notification
      {
