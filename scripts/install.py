@@ -47,6 +47,7 @@ def verify_sources(lock):
     if extra['wine']['base'] != spec['patches'][-1]['commit']:
         raise ValueError('Неправильна база патча DXMT')
     patches.verified_series(ROOT / 'patches/wine/cs2', extra['wine']['patches'])
+    patches.verified_series(ROOT / 'patches/wine/extra', lock['extra']['patches'])
     patches.verified_series(ROOT / 'patches/dxmt', extra['dxmt']['patches'])
     for entry in [extra['dxmt'], *extra['inputs']]:
         print('OK', verify_dependency_archive(entry).name, flush=True)

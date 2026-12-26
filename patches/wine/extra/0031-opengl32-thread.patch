@@ -1,0 +1,912 @@
+From a8219a99dfe0c4013ad5291407725934c271bc82 Mon Sep 17 00:00:00 2001
+From: sivefunc <sivefunc@tuta.io>
+Date: Fri, 25 Dec 2026 20:53:01 -0400
+Subject: [PATCH] opengl32: draw on a second thread in hl.exe
+
+On with WINE_CS_GL_THREAD=1, which also gives both threads the priority of the app in front (WINE_CS_PRIORITY=0 turns that off). Small client arrays are sent as vertices, so that text can be drawn together (WINE_CS_GL_ARRAYS=0 turns it off). The frame log gets four columns at the end.
+---
+ dlls/opengl32/cs_batch.h |   8 +
+ dlls/opengl32/private.h  |   3 +-
+ dlls/opengl32/unix_wgl.c | 264 +++++++++++++++++++++++++++--
+ dlls/opengl32/wgl.c      | 351 ++++++++++++++++++++++++++++++++++++++-
+ 4 files changed, 605 insertions(+), 21 deletions(-)
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index 651c4e9..8e9454f 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -21,6 +21,14 @@ struct cs_batch
+     BOOL indexed;
+     UINT limit, array_checks, state_skips;
+     UINT64 checked_context;
++    /* only for the 32-bit side: the arrays as the game set them. OpenGL is told only when it needs to know. */
++    struct cs_array { UINT size, type, stride, ptr; } arrays[2];   /* corners, texture */
++    struct cs_kept { UINT mask; BOOL sent; unsigned char want, real, changed, known, others, buffer; struct cs_array arrays[2]; } kept[8];  /* glPushClientAttrib */
++    UINT kept_count;
++    unsigned char want, real, changed, known, others, arrays_ready, arrays_off, arrays_busy, split, buffer, viewport, fog, in_list;   /* fog: 0 unknown, 1 off, 2 on */
++    UINT waited;                   /* with WINE_CS_FRAMES: us the game waited for the drawing thread */
++    UINT cpu_game, cpu_draw;       /* with WINE_CS_FRAMES: processor time of each thread since the last frame, us */
++    UINT pending;  /* the drawing thread still has work: wait for it before any other OpenGL call */
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/private.h b/dlls/opengl32/private.h
+index 83a528c..aa7934d 100644
+--- a/dlls/opengl32/private.h
++++ b/dlls/opengl32/private.h
+@@ -34,7 +34,7 @@ struct cs_metrics
+ {
+     HANDLE log;
+     LONGLONG frequency, last, sync, batch_flush, previous_write;
+-    UINT calls, batches, frames, array_draws;
++    UINT calls, batches, frames, array_draws, direct;
+ };
+ 
+ extern NTSTATUS cs_dispatch( unsigned int code, void *args );
+@@ -68,6 +68,7 @@ static inline NTSTATUS cs_fast( unsigned int code, void *args )
+     batch = teb->glReserved1[6];
+     if (!batch || !batch->stream || !batch->count || batch->count >= batch->limit - 1)
+         return cs_dispatch( code, args );
++    if (code == unix_glEnd && batch->split && batch->count >= 1024) return cs_dispatch( code, args );
+ 
+     cmd = &batch->commands[batch->count];
+     if ((code == unix_glVertex3f || code == unix_glVertex3fv) && batch->indexed && batch->count >= 2 &&
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index 4143775..baad1d3 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -40,6 +40,13 @@
+ #include "unixlib.h"
+ #include "unix_private.h"
+ #include <dlfcn.h>
++#include <signal.h>
++#include <stddef.h>
++#include <stdio.h>
++#include <pthread/qos.h>
++#include <mach/mach_time.h>
++#include <mach/mach.h>
++#include <mach/thread_policy.h>
+ #include <time.h>
+ #include "cs_batch.h"
+ 
+@@ -3029,7 +3036,7 @@ static BOOL cs_arrays_available( const struct opengl_funcs *gl )
+     gl->p_glGetIntegerv( GL_CLIENT_ACTIVE_TEXTURE, &state );
+     if (state != GL_TEXTURE0) return FALSE;
+     gl->p_glGetIntegerv( GL_CLIENT_ATTRIB_STACK_DEPTH, &state );
+-    if (state) return FALSE;
++    if (state > 8) return FALSE;     /* at least 16 fit, and only one more is used */
+     gl->p_glGetIntegerv( GL_LIST_INDEX, &state );
+     if (state) return FALSE;
+     return TRUE;
+@@ -3153,6 +3160,9 @@ struct cs_state
+     INT unit;                       /* -1 unknown */
+     struct { UINT texture, env; BYTE texture_known, env_known, enabled; } unit_state[4];
+     BYTE caps[8];                   /* 0 unknown, 1 off, 2 on */
++    UINT blend[2];                  /* 0 unknown: no blending uses 0 for both */
++    BYTE blend_known, depth, shade; /* depth: 0 unknown, 1 off, 2 on; shade: 0 unknown, 1 flat, 2 smooth */
++    struct cs_now now;              /* the current colour, texture point and normal, if known */
+ };
+ static int cs_cap( UINT cap )
+ {
+@@ -3190,6 +3200,21 @@ static BOOL cs_repeated( struct cs_state *st, const struct cs_command *cmd )
+         st->unit_state[st->unit].env = cmd->data[2];
+         st->unit_state[st->unit].env_known = 1;
+         return same;
++    case unix_glBlendFunc:
++        same = st->blend_known && !memcmp( st->blend, cmd->data, sizeof(st->blend) );
++        memcpy( st->blend, cmd->data, sizeof(st->blend) );
++        st->blend_known = 1;
++        return same;
++    case unix_glDepthMask:
++        on = *(const GLboolean *)cmd->data ? 2 : 1;
++        same = st->depth == on;
++        st->depth = on;
++        return same;
++    case unix_glShadeModel:
++        on = cmd->data[0] == GL_SMOOTH ? 2 : cmd->data[0] == GL_FLAT ? 1 : 0;
++        same = on && st->shade == on;
++        st->shade = on;
++        return same;
+     case unix_glEnable:
+     case unix_glDisable:
+         on = cmd->code == unix_glEnable ? 2 : 1;
+@@ -3225,7 +3250,7 @@ static DECLSPEC_NOINLINE UINT cs_join( const struct opengl_funcs *gl, const stru
+ {
+     static __thread struct cs_joined *verts;
+     static __thread GLushort *indices;
+-    struct cs_now now = { 0 }, done;
++    struct cs_now now = real->now, done;
+     UINT i = 0, end = 0, nv = 0, ni = 0, groups = 0, base = 0;
+     struct cs_state st = *real, kept = *real;
+ 
+@@ -3326,6 +3351,7 @@ static DECLSPEC_NOINLINE UINT cs_join( const struct opengl_funcs *gl, const stru
+     gl->p_glPopClientAttrib();
+     if (kept.unit != real->unit && kept.unit >= 0) cs_active_texture( GL_TEXTURE0 + kept.unit );
+     *real = kept;
++    real->now = done;
+     /* leave the current values as the last group left them */
+     if (done.have & CS_COLOR) gl->p_glColor4f( done.v.color[0], done.v.color[1], done.v.color[2], done.v.color[3] );
+     if (done.have & CS_TEX0) gl->p_glTexCoord2f( done.v.tex0[0], done.v.tex0[1] );
+@@ -3337,17 +3363,13 @@ static DECLSPEC_NOINLINE UINT cs_join( const struct opengl_funcs *gl, const stru
+ static BOOL cs_joining(void)
+ {
+     static int on = -1;
+-    if (on < 0) { const char *v = getenv( "WINE_CS_GL_JOIN" ); on = !v ? 1 : *v == '2' ? 2 : *v != '0'; }
+-    if (on == 2) return (time( NULL ) / 3) & 1;    /* a test: 3 seconds each way */
++    if (on < 0) { const char *v = getenv( "WINE_CS_GL_JOIN" ); on = !v || *v != '0'; }
+     return on;
+ }
+ 
+-#endif
+-
+-NTSTATUS cs_submit( void *args )
++/* saved: what the last batch left set, good while nothing else used OpenGL */
++static NTSTATUS cs_draw( struct cs_batch *batch, struct cs_state *saved )
+ {
+-#ifdef _WIN64
+-    struct cs_batch *batch = args;
+     UINT i, count = batch->count, next_group = 0;
+     BOOL indexed = batch->indexed, checked = FALSE;
+     struct cs_state state = { .unit = -1 };
+@@ -3362,6 +3384,7 @@ NTSTATUS cs_submit( void *args )
+         context = (UINT_PTR)teb->glCurrentRC;
+         checked = context && context == batch->checked_context;
+         batch->checked_context = 0;
++        if (checked) state = *saved;
+         funcs = teb->glTable;
+         set_context_attribute( teb, -1, NULL, 0 );
+     }
+@@ -3372,14 +3395,16 @@ NTSTATUS cs_submit( void *args )
+         if (funcs)
+         {
+             GLfloat value[4];
+-            if (cs_joining() && cs_repeated( &state, cmd )) { if (batch->timing) batch->state_skips++; continue; }
++            if (cs_joining() && !cs_attribute( cmd, &state.now ) && cs_repeated( &state, cmd )) { if (batch->timing) batch->state_skips++; continue; }
++            if (code == unix_glDrawArrays) state.now.have = 0;     /* the arrays leave these undefined */
+             switch (code)
+             {
+             case unix_glDepthMask:
+             case unix_glBlendFunc:
+             {
+                 const struct cs_command *next;
+-                if (i + 1 >= count) break;
++                /* cs_repeated has already taken this one as set, and leaves out the ones that repeat it. Leaving it out here would lose it. */
++                if (i + 1 >= count || cs_joining()) break;
+                 next = cmd + 1;
+                 if (next->code != code && i + 2 < count && cmd[2].code == code &&
+                     ((code == unix_glDepthMask && next->code == unix_glBlendFunc &&
+@@ -3412,6 +3437,7 @@ NTSTATUS cs_submit( void *args )
+                 if (!funcs->p_glTexCoord2f || !funcs->p_glVertex3f ||
+                     !funcs->p_glColor3f || !funcs->p_glColor4f) return STATUS_NOT_IMPLEMENTED;
+                 memcpy( &v, (const BYTE *)cmd + sizeof(UINT), sizeof(v) );
++                state.now.have &= ~(CS_TEX0 | CS_COLOR);
+                 funcs->p_glTexCoord2f( v.tex[0], v.tex[1] );
+                 if (code == CS_VERTEX_RGB) funcs->p_glColor3f( v.color[0], v.color[1], v.color[2] );
+                 else funcs->p_glColor4f( v.color[0], v.color[1], v.color[2], v.color[3] );
+@@ -3420,10 +3446,45 @@ NTSTATUS cs_submit( void *args )
+                 i++;
+                 continue;
+             }
++            case unix_glOrtho:
++            case unix_glFrustum:
++            {
++                GLdouble d[6];
++                if (i + 2 >= count) return STATUS_INVALID_PARAMETER;
++                memcpy( d, cmd->data, sizeof(d) );
++                if (code == unix_glOrtho) funcs->p_glOrtho( d[0], d[1], d[2], d[3], d[4], d[5] );
++                else funcs->p_glFrustum( d[0], d[1], d[2], d[3], d[4], d[5] );
++                i += 2;
++                continue;
++            }
++            case unix_glClear:
++                funcs->p_glClear( cmd->data[0] );
++                continue;
++            case unix_glViewport:
++                funcs->p_glViewport( cmd->data[0], cmd->data[1], cmd->data[2], cmd->data[3] );
++                continue;
++            case unix_glDepthRange:
++            {
++                GLdouble d[2];
++                memcpy( d, cmd->data, sizeof(d) );
++                funcs->p_glDepthRange( d[0], d[1] );
++                continue;
++            }
++            case unix_glLoadMatrixf:
++            {
++                GLfloat f[16];
++                if (i + 3 >= count) return STATUS_INVALID_PARAMETER;
++                memcpy( f, cmd->data, sizeof(f) );
++                funcs->p_glLoadMatrixf( f );
++                i += 3;
++                continue;
++            }
+             case unix_glBegin:
+                 if (indexed && cs_joining())
+                 {
++                    BOOL before = checked;
+                     UINT consumed = cs_join( funcs, cmd, count - i, &checked, &indexed, &state );
++                    if (checked && !before && batch->timing) batch->array_checks++;
+                     if (consumed)
+                     {
+                         if (batch->timing) batch->indexed_draws++;
+@@ -3503,6 +3564,8 @@ NTSTATUS cs_submit( void *args )
+         }
+         switch (code)
+         {
++        case unix_glPushClientAttrib:
++        case unix_glPopClientAttrib:
+         case unix_glEnableClientState:
+         case unix_glDisableClientState:
+         case unix_glVertexPointer:
+@@ -3512,6 +3575,9 @@ NTSTATUS cs_submit( void *args )
+             status = __wine_unix_call_wow64_funcs[code]( cmd );
+             if (status) return status;
+             break;
++        case unix_glAlphaFunc:
++        case unix_glTexParameterf:
++        case unix_glDepthFunc:
+         case unix_glDrawArrays:
+         case unix_glPushMatrix:
+         case unix_glPopMatrix:
+@@ -3548,8 +3614,182 @@ NTSTATUS cs_submit( void *args )
+             return STATUS_INVALID_PARAMETER;
+         }
+     }
+-    if (checked && indexed) batch->checked_context = context;
++    if (checked && indexed) { batch->checked_context = context; *saved = state; }
+     return STATUS_SUCCESS;
++}
++
++/* WINE_CS_GL_THREAD=1: a second thread draws the batches while the game prepares the next ones. The context is current in both
++ * threads, but only one of them uses it at a time: any other OpenGL call first waits until the queue is empty (batch->pending).
++ * A batch that ends in glDrawArrays reads the game's memory, so it is drawn before returning, as without the thread. */
++#define CS_SLOTS 32
++struct cs_slot { void *context; struct cs_batch batch; };
++static struct cs_slot *cs_slots;
++static _Atomic UINT cs_in, cs_out;
++static _Atomic int cs_worker_sleeps, cs_game_waits;
++static pthread_mutex_t cs_lock = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t cs_work = PTHREAD_COND_INITIALIZER, cs_idle = PTHREAD_COND_INITIALIZER;
++/* what the last batch that was drawn left, in one thread or the other. Only the one that is drawing uses them. */
++static UINT64 cs_checked;
++static struct cs_state cs_saved;
++static UINT cs_attrs, cs_draws, cs_checks, cs_skips;
++static UINT64 cs_worker_cpu;
++static void *(*cs_get_context)(void);
++static int (*cs_set_context)( void * );
++
++static UINT64 clock_ns( UINT64 ticks )
++{
++    static mach_timebase_info_data_t base;
++    if (!base.denom) mach_timebase_info( &base );
++    return ticks * base.numer / base.denom;
++}
++
++/* other programs at work must not keep the game waiting: same level as the app in front (31 + 16). WINE_CS_PRIORITY=0 turns it off. */
++static void cs_ahead(void)
++{
++    struct thread_precedence_policy policy = { 16 };
++    const char *v = getenv( "WINE_CS_PRIORITY" );
++    if (v && *v == '0') return;
++    thread_policy_set( pthread_mach_thread_np( pthread_self() ), THREAD_PRECEDENCE_POLICY, (thread_policy_t)&policy, THREAD_PRECEDENCE_POLICY_COUNT );
++}
++
++static void *cs_worker( void *arg )
++{
++    void *context = NULL;
++    sigset_t all;
++
++    sigfillset( &all );
++    pthread_sigmask( SIG_BLOCK, &all, NULL );
++    pthread_setname_np( "cs drawing" );
++    cs_ahead();
++    for (;;)
++    {
++        UINT n = cs_out, spins = 0;
++        struct cs_slot *slot = &cs_slots[n % CS_SLOTS];
++        while (cs_in == n && spins++ < 3000) __builtin_ia32_pause();
++        if (cs_in == n)
++        {
++            pthread_mutex_lock( &cs_lock );
++            cs_worker_sleeps = 1;
++            while (cs_in == n) pthread_cond_wait( &cs_work, &cs_lock );
++            cs_worker_sleeps = 0;
++            pthread_mutex_unlock( &cs_lock );
++        }
++        if (slot->context != context) cs_set_context( context = slot->context );
++        if (slot->batch.checked_context) slot->batch.checked_context = cs_checked;
++        cs_draw( &slot->batch, &cs_saved );
++        cs_checked = slot->batch.checked_context;
++        cs_attrs += slot->batch.direct_attrs; cs_draws += slot->batch.indexed_draws;
++        cs_checks += slot->batch.array_checks; cs_skips += slot->batch.state_skips;
++        if (slot->batch.timing) cs_worker_cpu = clock_gettime_nsec_np( CLOCK_THREAD_CPUTIME_ID );
++        cs_out = n + 1;
++        if (cs_game_waits)
++        {
++            pthread_mutex_lock( &cs_lock );
++            pthread_cond_broadcast( &cs_idle );
++            pthread_mutex_unlock( &cs_lock );
++        }
++    }
++    return arg;
++}
++
++/* waits until no more than `left` batches are in the queue */
++static void cs_wait_for( UINT left )
++{
++    UINT spins = 0;
++    while (cs_in - cs_out > left && spins++ < 3000) __builtin_ia32_pause();
++    if (cs_in - cs_out <= left) return;
++    pthread_mutex_lock( &cs_lock );
++    cs_game_waits = 1;
++    while (cs_in - cs_out > left) pthread_cond_wait( &cs_idle, &cs_lock );
++    cs_game_waits = 0;
++    pthread_mutex_unlock( &cs_lock );
++}
++
++static BOOL cs_threaded( const struct cs_batch *batch )
++{
++    static int on = -1;
++    static UINT owner;
++    pthread_t thread;
++    const char *v;
++
++    if (on < 0)
++    {
++        on = 0;
++        if (!(v = getenv( "WINE_CS_GL_THREAD" )) || *v != '1') return FALSE;
++        cs_get_context = dlsym( RTLD_DEFAULT, "CGLGetCurrentContext" );
++        cs_set_context = dlsym( RTLD_DEFAULT, "CGLSetCurrentContext" );
++        if (!cs_get_context || !cs_set_context || !(cs_slots = calloc( CS_SLOTS, sizeof(*cs_slots) ))) return FALSE;
++        if (pthread_create( &thread, NULL, cs_worker, NULL )) return FALSE;
++        pthread_detach( thread );
++        cs_ahead();
++        owner = batch->teb;
++        on = 1;
++    }
++    return on && batch->stream && batch->teb == owner;   /* one drawing thread, for the first game thread that draws */
++}
++
++static void cs_all_drawn( struct cs_batch *batch )
++{
++    UINT64 start = batch->timing ? mach_absolute_time() : 0;
++    cs_wait_for( 0 );
++    if (start) batch->waited += clock_ns( mach_absolute_time() - start ) / 1000;
++    batch->direct_attrs += cs_attrs; batch->indexed_draws += cs_draws; batch->array_checks += cs_checks; batch->state_skips += cs_skips;
++    cs_attrs = cs_draws = cs_checks = cs_skips = 0;
++    batch->pending = 0;
++}
++
++static NTSTATUS cs_queue( struct cs_batch *batch )
++{
++    struct cs_slot *slot;
++    UINT64 trust = batch->checked_context;
++    NTSTATUS status;
++
++    if (!batch->count) { cs_all_drawn( batch ); return STATUS_SUCCESS; }
++    if (batch->count > ARRAY_SIZE(batch->commands)) return STATUS_INVALID_PARAMETER;
++    if (batch->commands[batch->count - 1].code == unix_glDrawArrays)
++    {
++        cs_all_drawn( batch );
++        batch->checked_context = trust ? cs_checked : 0;
++        status = cs_draw( batch, &cs_saved );
++        cs_checked = batch->checked_context;
++        return status;
++    }
++    cs_wait_for( CS_SLOTS - 1 );
++    slot = &cs_slots[cs_in % CS_SLOTS];
++    slot->context = cs_get_context();
++    memcpy( &slot->batch, batch, offsetof( struct cs_batch, commands[batch->count] ));
++    memcpy( &slot->batch.resume, &batch->resume, sizeof(*batch) - offsetof( struct cs_batch, resume ));
++    slot->batch.direct_attrs = slot->batch.indexed_draws = slot->batch.array_checks = slot->batch.state_skips = 0;
++    batch->pending = 1;
++    batch->checked_context = 1;           /* the worker knows the real value */
++    cs_in++;
++    if (cs_worker_sleeps)
++    {
++        pthread_mutex_lock( &cs_lock );
++        pthread_cond_signal( &cs_work );
++        pthread_mutex_unlock( &cs_lock );
++    }
++    return STATUS_SUCCESS;
++}
++
++#endif
++
++NTSTATUS cs_submit( void *args )
++{
++#ifdef _WIN64
++    struct cs_batch *batch = args;
++    static __thread struct cs_state saved;
++    if (!batch->count && batch->timing && !batch->pending)      /* after each frame */
++    {
++        static UINT64 game, draw;
++        UINT64 now = clock_gettime_nsec_np( CLOCK_THREAD_CPUTIME_ID ), worker = cs_worker_cpu;
++        batch->cpu_game = (now - game) / 24;      /* a translated program gets ticks of 1/24 us here, not ns */
++        batch->cpu_draw = (worker - draw) / 24;
++        game = now;
++        draw = worker;
++        return STATUS_SUCCESS;
++    }
++    return cs_threaded( batch ) ? cs_queue( batch ) : cs_draw( batch, &saved );
+ #else
+     return STATUS_NOT_IMPLEMENTED;
+ #endif
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 7339778..f571e6e 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1713,7 +1713,7 @@ static NTSTATUS WINAPI call_gl_debug_message_callback( void *args, ULONG size )
+ #ifdef __i386__
+ static BOOL cs_enabled;
+ 
+-static BOOL cs_timing, cs_stream, cs_indexed, cs_state;
++static BOOL cs_timing, cs_stream, cs_indexed, cs_state, cs_thread, cs_arrays;
+ 
+ static LONGLONG cs_now(void)
+ {
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips,batch_flush_us,previous_write_us\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips,batch_flush_us,previous_write_us,game_cpu_us,draw_cpu_us,direct_calls,waited_us\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1744,29 +1744,264 @@ static struct cs_metrics *cs_start_metrics(void)
+ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ {
+     struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
+-    char line[288];
++    char line[352];
+     LONGLONG before_write;
+     DWORD written, pid = 0;
+     int len;
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu,%llu\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu,%llu,%u,%u,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start - m->batch_flush) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+                     batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0,
+                     batch ? batch->state_skips : 0, m->batch_flush * 1000000 / m->frequency,
+-                    m->previous_write * 1000000 / m->frequency );
+-    if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = batch->state_skips = 0;
++                    m->previous_write * 1000000 / m->frequency, batch ? batch->cpu_game : 0, batch ? batch->cpu_draw : 0,
++                    m->direct, batch ? batch->waited : 0 );
++    if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = batch->state_skips = batch->waited = 0;
+     before_write = cs_now();
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+     m->previous_write = cs_now() - before_write;
+     m->last = end;
+-    m->calls = m->batches = m->array_draws = m->sync = 0;
++    m->calls = m->batches = m->array_draws = m->sync = m->direct = 0;
+     m->frames++;
+ }
+ 
++/* an empty batch means: wait until the drawing thread has finished */
++static void cs_wait( struct cs_batch *batch )
++{
++    if (batch && batch->pending && !batch->count) WINE_UNIX_CALL( unix_cs_batch, batch );
++}
++
++static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m );
++
++static void cs_put( struct cs_metrics *m, unsigned int code, const void *data, UINT size )
++{
++    UINT args[5];
++    memcpy( args + 1, data, size );
++    cs_execute( code, args, m );
++}
++
++/* Text and menus come as hundreds of tiny arrays in a frame, each with its own calls. They are turned into plain corners, so
++ * neighbouring ones can be drawn together. The game's array settings are kept here and OpenGL learns them when it needs them. */
++static void cs_send_kept( struct cs_batch *batch, struct cs_metrics *m )
++{
++    UINT i;
++    BYTE busy = batch->arrays_busy;
++    batch->arrays_busy = TRUE;
++    for (i = 0; i < batch->kept_count; i++)
++    {
++        if (batch->kept[i].sent) continue;
++        batch->kept[i].sent = TRUE;
++        cs_put( m, unix_glPushClientAttrib, &batch->kept[i].mask, sizeof(UINT) );
++    }
++    batch->arrays_busy = busy;
++}
++
++static void cs_send_arrays( struct cs_batch *batch, struct cs_metrics *m )
++{
++    static const GLenum names[2] = { GL_VERTEX_ARRAY, GL_TEXTURE_COORD_ARRAY };
++    static const unsigned int codes[2] = { unix_glVertexPointer, unix_glTexCoordPointer };
++    BYTE changed = batch->changed, differ = batch->want ^ batch->real, want = batch->want;
++    int i;
++
++    cs_send_kept( batch, m );
++    batch->changed = 0;
++    batch->real = want;
++    batch->arrays_busy = TRUE;          /* what follows goes through */
++    for (i = 0; i < 2; i++)
++    {
++        if (changed & (1 << i)) cs_put( m, codes[i], &batch->arrays[i], 4 * sizeof(UINT) );
++        if (differ & (1 << i)) cs_put( m, want & (1 << i) ? unix_glEnableClientState : unix_glDisableClientState, &names[i], sizeof(UINT) );
++    }
++    batch->arrays_busy = FALSE;
++}
++
++static BOOL cs_is_enabled( GLenum cap, struct cs_metrics *m )
++{
++    struct glIsEnabled_params params = { .teb = NtCurrentTeb(), .cap = cap };
++    cs_execute( unix_glIsEnabled, &params, m );
++    return params.ret;
++}
++
++static GLint cs_integer( GLenum name, struct cs_metrics *m )
++{
++    GLint value = 0;
++    struct glGetIntegerv_params params = { .teb = NtCurrentTeb(), .pname = name, .data = &value };
++    cs_execute( unix_glGetIntegerv, &params, m );
++    return value;
++}
++
++static void cs_init_arrays( struct cs_batch *batch, struct cs_metrics *m )
++{
++    BYTE real = 0, others = 0;
++    batch->arrays_busy = TRUE;
++    /* both may have been set before this code was watching */
++    batch->buffer = cs_integer( GL_ARRAY_BUFFER_BINDING, m ) != 0;
++    batch->arrays_off = cs_integer( GL_CLIENT_ACTIVE_TEXTURE, m ) != GL_TEXTURE0;
++    if (cs_is_enabled( GL_VERTEX_ARRAY, m )) real |= 1;
++    if (cs_is_enabled( GL_TEXTURE_COORD_ARRAY, m )) real |= 2;
++    if (cs_is_enabled( GL_COLOR_ARRAY, m )) others |= 1;
++    if (cs_is_enabled( GL_NORMAL_ARRAY, m )) others |= 2;
++    if (cs_is_enabled( GL_INDEX_ARRAY, m )) others |= 4;
++    if (cs_is_enabled( GL_EDGE_FLAG_ARRAY, m )) others |= 8;
++    batch->want = batch->real = real;
++    batch->others = others;
++    batch->changed = batch->known = 0;
++    batch->arrays_ready = TRUE;
++    batch->arrays_busy = FALSE;
++}
++
++static BOOL cs_read_corner( const struct cs_array *a, UINT i, GLfloat *v )
++{
++    const BYTE *p = (const BYTE *)(UINT_PTR)a->ptr;
++    UINT k;
++    switch (a->type)
++    {
++    case GL_FLOAT: p += i * (a->stride ? a->stride : a->size * 4); memcpy( v, p, a->size * 4 ); return TRUE;
++    case GL_INT: p += i * (a->stride ? a->stride : a->size * 4); for (k = 0; k < a->size; k++) v[k] = ((const int *)p)[k]; return TRUE;
++    case GL_SHORT: p += i * (a->stride ? a->stride : a->size * 2); for (k = 0; k < a->size; k++) v[k] = ((const short *)p)[k]; return TRUE;
++    }
++    return FALSE;
++}
++
++static BOOL cs_small_array( struct cs_batch *batch, const struct glDrawArrays_params *p, struct cs_metrics *m )
++{
++    const struct cs_array *pos = &batch->arrays[0], *tex = &batch->arrays[1];
++    GLfloat v[3];
++    GLint i;
++
++    if (batch->others || !(batch->want & 1) || (batch->want & ~batch->known) || p->first < 0 || p->count < 1 || p->count > 512) return FALSE;
++    if (pos->size < 2 || pos->size > 3 || (pos->type != GL_FLOAT && pos->type != GL_INT && pos->type != GL_SHORT)) return FALSE;
++    if ((batch->want & 2) && (tex->size != 2 || (tex->type != GL_FLOAT && tex->type != GL_INT && tex->type != GL_SHORT))) return FALSE;
++    cs_put( m, unix_glBegin, &p->mode, sizeof(UINT) );
++    for (i = p->first; i < p->first + p->count; i++)
++    {
++        if (batch->want & 2) { cs_read_corner( tex, i, v ); cs_put( m, unix_glTexCoord2f, v, 2 * sizeof(GLfloat) ); }
++        v[2] = 0.0f;
++        cs_read_corner( pos, i, v );
++        cs_put( m, unix_glVertex3f, v, 3 * sizeof(GLfloat) );
++    }
++    cs_put( m, unix_glEnd, NULL, 0 );
++    return TRUE;
++}
++
++/* TRUE: done, nothing more to do for this call */
++static BOOL cs_array_call( struct cs_batch *batch, unsigned int code, void *args, struct cs_metrics *m )
++{
++    const UINT *data = (const UINT *)((const BYTE *)args + sizeof(UINT));
++    UINT bit;
++
++    switch (code)
++    {
++    case unix_glEnableClientState:
++    case unix_glDisableClientState:
++    case unix_glVertexPointer:
++    case unix_glTexCoordPointer:
++    case unix_glDrawArrays:
++    case unix_glPushClientAttrib:
++        if (batch->arrays_off) return FALSE;
++        if (!batch->arrays_ready) cs_init_arrays( batch, m );
++        if (batch->arrays_off) return FALSE;
++        if (batch->buffer)      /* a buffer is in use: pointers are not addresses of the game's memory, so everything goes through */
++        {
++            cs_send_kept( batch, m );
++            bit = data[0] == GL_VERTEX_ARRAY ? 1 : data[0] == GL_TEXTURE_COORD_ARRAY ? 2 : 0;
++            if (code == unix_glEnableClientState) { batch->want |= bit; batch->real |= bit; }
++            if (code == unix_glDisableClientState) { batch->want &= ~bit; batch->real &= ~bit; }
++            if (code == unix_glVertexPointer) { batch->known &= ~1; batch->changed &= ~1; }
++            if (code == unix_glTexCoordPointer) { batch->known &= ~2; batch->changed &= ~2; }
++            if (bit || code == unix_glVertexPointer || code == unix_glTexCoordPointer || code == unix_glDrawArrays) return FALSE;
++        }
++        break;
++    default:
++        if (!batch->arrays_ready || batch->arrays_off) return FALSE;
++        break;
++    }
++    switch (code)
++    {
++    case unix_glEnableClientState:
++    case unix_glDisableClientState:
++        if (data[0] == GL_VERTEX_ARRAY || data[0] == GL_TEXTURE_COORD_ARRAY)
++        {
++            bit = data[0] == GL_VERTEX_ARRAY ? 1 : 2;
++            if (code == unix_glEnableClientState) batch->want |= bit; else batch->want &= ~bit;
++            return TRUE;
++        }
++        bit = data[0] == GL_COLOR_ARRAY ? 1 : data[0] == GL_NORMAL_ARRAY ? 2 : data[0] == GL_INDEX_ARRAY ? 4 : data[0] == GL_EDGE_FLAG_ARRAY ? 8 : 16;
++        if (code == unix_glEnableClientState) batch->others |= bit; else batch->others &= ~bit;
++        cs_send_kept( batch, m );
++        return FALSE;
++    case unix_glVertexPointer:
++    case unix_glTexCoordPointer:
++        bit = code == unix_glTexCoordPointer;
++        memcpy( &batch->arrays[bit], data, 4 * sizeof(UINT) );
++        batch->changed |= 1 << bit;
++        batch->known |= 1 << bit;
++        return TRUE;
++    case unix_glDrawArrays:
++        if (cs_small_array( batch, args, m )) return TRUE;
++        if (batch->want != batch->real || batch->changed) cs_send_arrays( batch, m );
++        return FALSE;
++    /* the game saves and restores these settings around its text. OpenGL hears of it only if something real happened in between. */
++    case unix_glPushClientAttrib:
++        if (batch->kept_count < ARRAY_SIZE(batch->kept))
++        {
++            struct cs_kept *k = &batch->kept[batch->kept_count++];
++            k->mask = data[0];
++            k->sent = FALSE;
++            k->want = batch->want; k->real = batch->real; k->changed = batch->changed; k->known = batch->known; k->others = batch->others; k->buffer = batch->buffer;
++            memcpy( k->arrays, batch->arrays, sizeof(k->arrays) );
++            return TRUE;
++        }
++        cs_send_arrays( batch, m );
++        batch->arrays_off = TRUE;
++        return FALSE;
++    case unix_glPopClientAttrib:
++        if (batch->kept_count)
++        {
++            const struct cs_kept *k = &batch->kept[--batch->kept_count];
++            if (k->mask & GL_CLIENT_VERTEX_ARRAY_BIT)
++            {
++                batch->want = k->want; batch->real = k->real; batch->changed = k->changed; batch->known = k->known; batch->others = k->others; batch->buffer = k->buffer;
++                memcpy( batch->arrays, k->arrays, sizeof(k->arrays) );
++            }
++            return !k->sent;
++        }
++        cs_send_arrays( batch, m );         /* saved before this code was watching: ask OpenGL again afterwards */
++        batch->arrays_ready = FALSE;
++        return FALSE;
++    /* these change what the arrays mean: from here on everything goes straight to OpenGL */
++    case unix_glInterleavedArrays:
++    case unix_glClientActiveTexture:
++    case unix_glClientActiveTextureARB:
++        cs_send_arrays( batch, m );
++        batch->arrays_off = TRUE;
++        return FALSE;
++    case unix_glBindBuffer:
++    case unix_glBindBufferARB:
++        if (data[0] != GL_ARRAY_BUFFER) return FALSE;
++        cs_send_arrays( batch, m );
++        batch->buffer = data[1] != 0;
++        return FALSE;
++    case unix_wglMakeCurrent:
++    case unix_wglMakeContextCurrentARB:
++        cs_send_arrays( batch, m );
++        batch->arrays_ready = FALSE;
++        return FALSE;
++    }
++    return FALSE;
++}
++
++/* a call that is not put off is about to go to OpenGL */
++static void cs_before_direct( struct cs_batch *batch, unsigned int code, struct cs_metrics *m )
++{
++    if (!batch->arrays_ready || batch->arrays_off || batch->arrays_busy) return;
++    if (batch->kept_count && code != unix_glBindTexture && code != unix_wglSwapBuffers) cs_send_kept( batch, m );
++    if ((batch->want != batch->real || (batch->changed && batch->want))) cs_send_arrays( batch, m );
++}
++
+ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m )
+ {
+     struct cs_batch *batch;
+@@ -1777,12 +2012,38 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     if (!batch && code == unix_glBegin)
+         NtCurrentTeb()->glReserved1[6] = batch = calloc( 1, sizeof(*batch) );
+     if (!batch || (!batch->count && !batch->resume && !cs_state && code != unix_glBegin))
++    {
++        cs_wait( batch );
+         return WINE_UNIX_CALL( code, args );
++    }
++    if (cs_arrays && !batch->arrays_busy && cs_array_call( batch, code, args, m )) return STATUS_SUCCESS;
++    if (cs_state) switch (code)     /* the game asks about the fog again and again */
++    {
++    case unix_glEnable:
++    case unix_glDisable:
++        if (((const UINT *)args)[1] == GL_FOG && !batch->in_list) batch->fog = code == unix_glEnable ? 2 : 1;
++        break;
++    case unix_glIsEnabled:
++        if (((const UINT *)args)[1] == GL_FOG && batch->fog && !batch->in_list) { ((struct glIsEnabled_params *)args)->ret = batch->fog == 2; return STATUS_SUCCESS; }
++        break;
++    case unix_glNewList:
++    case unix_glEndList:
++        batch->in_list = code == unix_glNewList;
++        /* fall through */
++    case unix_glPopAttrib:
++    case unix_glCallList:
++    case unix_glCallLists:
++    case unix_wglMakeCurrent:
++    case unix_wglMakeContextCurrentARB:
++        batch->fog = 0;
++        break;
++    }
+ 
+     if (!batch->count) batch->teb = (UINT_PTR)NtCurrentTeb();
+     batch->stream = cs_stream;
+     batch->timing = !!m;
+     batch->indexed = cs_indexed;
++    batch->split = cs_thread && cs_stream;
+     if (!batch->count && !batch->resume)
+     {
+         GLenum mode = code == unix_glBegin ? ((struct glBegin_params *)args)->mode : 0;
+@@ -1790,10 +2051,60 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+                        ? CS_GROUP_CAPACITY : 512;
+     }
+     batch->resume = FALSE;
++    if (batch->count > CS_GROUP_CAPACITY - 5)   /* the wide ones below need up to four places */
++    {
++        if (m) m->batches++;
++        if ((status = WINE_UNIX_CALL( unix_cs_batch, batch ))) return status;
++        batch->count = 0;
++    }
+     cmd = &batch->commands[batch->count];
+     cmd->code = code;
+     switch (code)
+     {
++    case unix_glOrtho:
++    case unix_glFrustum:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, &((struct glOrtho_params *)args)->left, 6 * sizeof(GLdouble) );
++        batch->count += 2;
++        break;
++    case unix_glDepthRange:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, &((struct glDepthRange_params *)args)->n, 2 * sizeof(GLdouble) );
++        break;
++    case unix_glTexCoord2d:
++    {
++        const struct glTexCoord2d_params *p = args;
++        GLfloat v[2] = { p->s, p->t };
++        if (!cs_state) goto flush;
++        cmd->code = unix_glTexCoord2f;
++        memcpy( cmd->data, v, sizeof(v) );
++        break;
++    }
++    case unix_glLoadMatrixf:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, ((struct glLoadMatrixf_params *)args)->m, 16 * sizeof(GLfloat) );
++        batch->count += 3;
++        break;
++    case unix_glViewport:   /* the first one of a frame also looks after the window, which only the game's thread may do */
++        if (!cs_state) goto flush;
++        if (!batch->viewport) { batch->viewport = TRUE; goto flush; }
++        memcpy( cmd->data, (const BYTE *)args + sizeof(UINT), 4 * sizeof(UINT) );
++        break;
++    case unix_glAlphaFunc:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, (const BYTE *)args + sizeof(UINT), 2 * sizeof(UINT) );
++        break;
++    case unix_glTexParameterf:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, (const BYTE *)args + sizeof(UINT), 3 * sizeof(UINT) );
++        break;
++    case unix_glClear:      /* like the viewport */
++        if (!batch->viewport) goto flush;
++        /* fall through */
++    case unix_glDepthFunc:
++        if (!cs_state) goto flush;
++        memcpy( cmd->data, (const BYTE *)args + sizeof(UINT), 1 * sizeof(UINT) );
++        break;
+     case unix_glColor3ubv:
+         if (!cs_state) goto flush;
+         cmd->code = unix_glColor4ub;
+@@ -1803,6 +2114,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     case unix_glPushMatrix:
+     case unix_glPopMatrix:
+     case unix_glLoadIdentity:
++    case unix_glPopClientAttrib:
+         if (!cs_state) goto flush;
+         break;
+     case unix_glMatrixMode:
+@@ -1813,6 +2125,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     case unix_glShadeModel:
+     case unix_glEnableClientState:
+     case unix_glDisableClientState:
++    case unix_glPushClientAttrib:
+         if (!cs_state) goto flush;
+         memcpy( cmd->data, (const BYTE *)args + sizeof(UINT), 1 * sizeof(UINT) );
+         break;
+@@ -1873,11 +2186,18 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         break;
+     case unix_glEnd:
+         break;
++    case unix_wglSwapBuffers:
++    case unix_wglMakeCurrent:
++    case unix_wglMakeContextCurrentARB:
++        batch->viewport = FALSE;
+     flush:
+     default:
++        if (cs_arrays) cs_before_direct( batch, code, m );
++        if (m) m->direct++;
+         if (!batch->count)
+         {
+             batch->checked_context = 0;
++            cs_wait( batch );
+             return WINE_UNIX_CALL( code, args );
+         }
+         if (m) m->batches++;
+@@ -1887,10 +2207,16 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         batch->count = 0;
+         batch->checked_context = 0;
+         if (status) return status;
++        cs_wait( batch );
+         return WINE_UNIX_CALL( code, args );
+     }
+     /* Виконайте малювання до повернення керування власнику масиву. */
+-    if (++batch->count < batch->limit && code != unix_glDrawArrays &&
++    batch->count++;
++    if (cs_thread && cs_stream)     /* pieces that end with a group, so the drawing thread can start soon */
++    {
++        if (batch->count < CS_GROUP_CAPACITY && code != unix_glDrawArrays && (code != unix_glEnd || batch->count < 1024)) return STATUS_SUCCESS;
++    }
++    else if (batch->count < batch->limit && code != unix_glDrawArrays &&
+         (cs_stream || code != unix_glEnd)) return STATUS_SUCCESS;
+     if (m) m->batches++;
+     status = WINE_UNIX_CALL( unix_cs_batch, batch );
+@@ -1917,6 +2243,8 @@ NTSTATUS cs_dispatch( unsigned int code, void *args )
+         error = GetLastError();
+         if (!result)
+         {
++            struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
++            if (batch && !batch->count) WINE_UNIX_CALL( unix_cs_batch, batch );
+             if (!m) NtCurrentTeb()->glReserved1[7] = cs_start_metrics();
+             else cs_write_frame( m, start, cs_now() );
+         }
+@@ -1960,6 +2288,8 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+             cs_stream = GetEnvironmentVariableA( "WINE_CS_GL_STREAM", value, sizeof(value) ) == 1 && value[0] == '1';
+             cs_state = cs_stream && GetEnvironmentVariableA( "WINE_CS_GL_STATE", value, sizeof(value) ) == 1 &&
+                        value[0] == '1';
++            cs_thread = GetEnvironmentVariableA( "WINE_CS_GL_THREAD", value, sizeof(value) ) == 1 && value[0] == '1';
++            cs_arrays = cs_state && !(GetEnvironmentVariableA( "WINE_CS_GL_ARRAYS", value, sizeof(value) ) == 1 && value[0] == '0');
+             cs_enabled = name && !wcsicmp( name + 1, L"hl.exe" ) &&
+                          GetEnvironmentVariableA( "WINE_CS_GL_BATCH", value, sizeof(value) ) == 1 && value[0] == '1';
+         }
+@@ -1996,6 +2326,11 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+             free( m );
+             NtCurrentTeb()->glReserved1[7] = NULL;
+         }
++        if (NtCurrentTeb()->glReserved1[6])
++        {
++            ((struct cs_batch *)NtCurrentTeb()->glReserved1[6])->count = 0;
++            cs_wait( NtCurrentTeb()->glReserved1[6] );
++        }
+         free( NtCurrentTeb()->glReserved1[6] );
+ #endif
+         free( NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_FORMATS_PTR] );
+-- 
+2.56.1
+

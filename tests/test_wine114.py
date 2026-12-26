@@ -31,12 +31,12 @@ class UnifiedWine(unittest.TestCase):
         self.assertIn('end - start - m->batch_flush', src)
 
     def test_state(self):
-        src = (self.src / 'opengl32/unix_wgl.c').read_text().split('NTSTATUS cs_submit')[1]
+        src = (self.src / 'opengl32/unix_wgl.c').read_text().split('NTSTATUS cs_draw(')[1]
         self.assertIn('cmd[2].code == code', src[:2400])
         self.assertIn('i + 2 < count', src[:2400])
 
     def test_interleaved_states(self):
-        src = (self.src / 'opengl32/unix_wgl.c').read_text().split('NTSTATUS cs_submit')[1]
+        src = (self.src / 'opengl32/unix_wgl.c').read_text().split('NTSTATUS cs_draw(')[1]
         cases = src[src.index('case unix_glDepthMask:'):src.index('case CS_VERTEX_RGB:')]
         harness = r"""
 #include <assert.h>
@@ -47,6 +47,8 @@ enum { unix_glDepthMask = 7, unix_glBlendFunc, GL_ONE = 1, GL_ZERO = 0,
        GL_SRC_ALPHA = 32, GL_ONE_MINUS_SRC_ALPHA = 33 };
 struct cs_command { UINT code; UINT data[2]; };
 struct metrics { UINT timing, state_skips; };
+/* With joining on, cs_repeated leaves these out instead. tests/test-gl-state.sh checks that with pictures. */
+static int cs_joining(void) { return 0; }
 unsigned run(struct cs_command *commands, UINT count) {
     struct metrics metrics = {1, 0}, *batch = &metrics;
     for (UINT i=0; i<count; ++i) {

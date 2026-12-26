@@ -649,5 +649,47 @@
         "sha256": "debc94015f637932316eca298426edaa6751f3a55a2d0ac2f8c5f972ad5b9e8c"
       }
     ]
+  },
+  "extra": {
+    "base": "2eb0f29e313157108d31d4f09aedad22e26048bc",
+    "patches": [
+      {
+        "file": "0028-ntdll-fast-switch.patch",
+        "commit": "2187338d379752085b2d31f850c59dccefd7ad0f",
+        "origin": "CodeWeavers CrossOver 26.3.0 (signal_x86_64.c) and WineHQ 3a16aabbf55b reversed (loader.c)",
+        "reference": "https://bugs.winehq.org/show_bug.cgi?id=59594",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "99e8bf57c1089e29feecf025cd1702f5d3fb4f63861622e39a81eed10794c1e1"
+      },
+      {
+        "file": "0029-wineboot-computer-name.patch",
+        "commit": "27a494ce25957dbf218b69241b881c82536aca50",
+        "origin": "WineHQ 00f88cd59bb1b867d1b8b0064eb442583c1eefbf, Tim Clem",
+        "reference": "https://gitlab.winehq.org/wine/wine/-/commit/00f88cd59bb1b867d1b8b0064eb442583c1eefbf",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "d2f762cb9af5e172dc74e69afb481bf8fa5a22a2a8917c2a22882b772584f7b3"
+      },
+      {
+        "file": "0030-opengl32-join.patch",
+        "commit": "b642317c6a7e9f541b6291ec28048e7ba10a6686",
+        "origin": "sivefunc, Wine branch cs-mac/11.0 after 0026-steam-dock.patch",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "e12f43c8f73089a7ea51ca511989187b1df46061c2ea5f1bb5fa4418ad34f148"
+      },
+      {
+        "file": "0031-opengl32-thread.patch",
+        "commit": "a8219a99dfe0c4013ad5291407725934c271bc82",
+        "origin": "sivefunc, Wine branch cs-mac/11.0 after 0026-steam-dock.patch",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "254af5d6ebdf734f14a09af096913798dbae46b613bb429bcdc0520d4f16d790"
+      },
+      {
+        "file": "0032-server-priority.patch",
+        "commit": "e4bf38b3de1c0e87a4cad06f2a1fa90fb6c22169",
+        "origin": "sivefunc, Wine branch cs-mac/11.0 after 0026-steam-dock.patch",
+        "license": "LGPL-2.1-or-later",
+        "sha256": "48d1f86e903264336917728dd0e278b5e89f60c43fcc0a9ffd66000e2949a40e"
+      }
+    ]
   }
 }

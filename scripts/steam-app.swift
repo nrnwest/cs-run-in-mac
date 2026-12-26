@@ -43,6 +43,7 @@ func launchSteam() {
         "WINE_CS_GL_STREAM": "1",
         "WINE_CS_GL_INDEXED": "1",
         "WINE_CS_GL_STATE": "1",
+        "WINE_CS_GL_THREAD": "1",
         "WINEDEBUG": "-all",
         "WINEPREFIX": prefix.path,
         "WINEDLLOVERRIDES": "mscoree,mshtml,gameoverlayrenderer="
