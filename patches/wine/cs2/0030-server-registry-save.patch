@@ -1,0 +1,189 @@
+From 29ac06caef93eaede6338bd4d66e4dee36c03964 Mon Sep 17 00:00:00 2001
+From: sivefunc <sivefunc@tuta.io>
+Date: Sun, 27 Dec 2026 19:24:19 -0400
+Subject: [PATCH] =?UTF-8?q?server:=20=D0=B7=D0=B1=D0=B5=D1=80=D1=96=D0=B3?=
+ =?UTF-8?q?=D0=B0=D1=82=D0=B8=20=D1=80=D0=B5=D1=94=D1=81=D1=82=D1=80=20?=
+ =?UTF-8?q?=D1=83=20=D0=B4=D0=BE=D1=87=D1=96=D1=80=D0=BD=D1=8C=D0=BE=D0=BC?=
+ =?UTF-8?q?=D1=83=20=D0=BF=D1=80=D0=BE=D1=86=D0=B5=D1=81=D1=96?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Кожні 30 с сервер записував змінений реєстр сам, і всі програми чекали до кінця запису.
+Дочірній процес тримає flock каталогу. Тому після аварії новий сервер не читає реєстр, доки старий запис триває.
+Під час виходу сервер чекає дочірній процес не довше 5 с.
+---
+ server/mach.c     |  2 +-
+ server/object.h   |  1 +
+ server/registry.c | 96 ++++++++++++++++++++++++++++++++++++++++++++---
+ 3 files changed, 93 insertions(+), 6 deletions(-)
+
+diff --git a/server/mach.c b/server/mach.c
+index 0f75d89..664baa3 100644
+--- a/server/mach.c
++++ b/server/mach.c
+@@ -53,7 +53,7 @@ static mach_port_t server_mach_port;
+ 
+ void sigchld_callback(void)
+ {
+-    assert(0);  /* should never be called on MacOS */
++    registry_saver_done();  /* на macOS сервер створює лише цей дочірній процес */
+ }
+ 
+ static void mach_set_error(kern_return_t mach_error)
+diff --git a/server/object.h b/server/object.h
+index cab8ad2..499d736 100644
+--- a/server/object.h
++++ b/server/object.h
+@@ -276,6 +276,7 @@ extern unsigned short supported_machines[8];
+ extern unsigned short native_machine;
+ extern void init_registry(void);
+ extern void flush_registry(void);
++extern void registry_saver_done(void);
+ 
+ static inline int is_machine_32bit( unsigned short machine )
+ {
+diff --git a/server/registry.c b/server/registry.c
+index bb7897e..441a089 100644
+--- a/server/registry.c
++++ b/server/registry.c
+@@ -33,7 +33,11 @@
+ #include <stdarg.h>
+ #include <string.h>
+ #include <stdlib.h>
++#include <signal.h>
++#include <sys/file.h>
+ #include <sys/stat.h>
++#include <sys/wait.h>
++#include <pthread/qos.h>
+ #include <sys/types.h>
+ #include <unistd.h>
+ 
+@@ -131,6 +135,7 @@ static const WCHAR symlink_value[] = {'S','y','m','b','o','l','i','c','L','i','n
+ static const struct unicode_str symlink_str = { symlink_value, sizeof(symlink_value) };
+ 
+ static void set_periodic_save_timer(void);
++static void lock_registry(void);
+ static struct key_value *find_value( const struct key *key, const struct unicode_str *name, int *index );
+ 
+ /* information about where to save a registry branch */
+@@ -1908,6 +1913,7 @@ void init_registry(void)
+     /* switch to the config dir */
+ 
+     if (fchdir( config_dir_fd ) == -1) fatal_error( "chdir to config dir: %s\n", strerror( errno ));
++    lock_registry();
+ 
+     /* create the root key */
+     root_key = create_key_object( NULL, &root_name, OBJ_PERMANENT, 0, current_time, NULL );
+@@ -2122,16 +2128,95 @@ done:
+     return ret;
+ }
+ 
++/* Запис кількох мегабайтів реєстру триває десятки мілісекунд, і всі програми чекають на сервер.
++ * Тому періодичне збереження виконує дочірній процес. Він має копію реєстру на момент свого запуску. */
++static pid_t registry_saver;
++static int registry_locked;
++
++/* Дочірній процес успадковує це блокування каталогу. Якщо сервер загине під час запису, новий сервер дочекається кінця
++ * запису й лише тоді прочитає реєстр. Інакше старіша копія могла б замінити новіші дані.
++ * Файлова система може не підтримувати flock. Тоді сервер зберігає реєстр сам. */
++static void lock_registry(void)
++{
++    int i;
++
++    for (i = 0; i < 300; i++)
++    {
++        if (!flock( config_dir_fd, LOCK_EX | LOCK_NB )) { registry_locked = 1; return; }
++        if (errno != EWOULDBLOCK && errno != EINTR) return;
++        usleep( 100000 );
++    }
++    fatal_error( "the previous wine server is still saving the registry\n" );
++}
++
++/* Перевіряє, чи завершився дочірній процес. Незбережені гілки знову позначає зміненими.
++ * Повертає 0, доки запис триває. Під час виходу чекає до 5 с і зупиняє процес, який не завершився.
++ * Довше чекати не можна: `wineserver -k` через 10 с зупиняє сам сервер. */
++static int check_registry_saver( int last )
++{
++    int i, status = 0, left = last ? 500 : 0;
++    pid_t ret;
++
++    if (!registry_saver) return 1;
++    for (;;)
++    {
++        ret = waitpid( registry_saver, &status, WNOHANG );
++        if (ret == -1 && errno == EINTR) continue;
++        if (ret || !left--) break;
++        usleep( 10000 );
++    }
++    if (!ret && last)
++    {
++        kill( registry_saver, SIGKILL );
++        while ((ret = waitpid( registry_saver, &status, 0 )) == -1 && errno == EINTR) ;
++    }
++    if (!ret) return 0;
++    registry_saver = 0;
++    for (i = 0; i < save_branch_count; i++)
++        if (ret == -1 || !WIFEXITED(status) || (WEXITSTATUS(status) & (1 << i))) make_dirty( save_branch_info[i].key );
++    return 1;
++}
++
++void registry_saver_done(void)
++{
++    check_registry_saver( 0 );
++}
++
++/* save all the modified branches; returns a bit mask of the ones that could not be saved */
++static int save_branches(void)
++{
++    int i, failed = 0;
++
++    if (fchdir( config_dir_fd ) == -1) return (1 << save_branch_count) - 1;
++    for (i = 0; i < save_branch_count; i++)
++        if (!save_branch( save_branch_info[i].key, save_branch_info[i].filename )) failed |= 1 << i;
++    return failed;
++}
++
+ /* periodic saving of the registry */
+ static void periodic_save( void *arg )
+ {
+-    int i;
++    int i, dirty = 0;
+ 
+-    if (fchdir( config_dir_fd ) == -1) return;
+     save_timeout_user = NULL;
+-    for (i = 0; i < save_branch_count; i++)
+-        save_branch( save_branch_info[i].key, save_branch_info[i].filename );
+-    if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));
++    for (i = 0; i < save_branch_count; i++) dirty |= save_branch_info[i].key->flags & KEY_DIRTY;
++    if (check_registry_saver( 0 ) && dirty)
++    {
++        if (!(registry_saver = registry_locked ? fork() : -1))
++        {
++            pthread_set_qos_class_self_np( QOS_CLASS_UTILITY, 0 );  /* на цей процес ніхто не чекає */
++            /* Інакше сокети й канали програм лишалися б відкритими до кінця запису. */
++            for (i = getdtablesize() - 1; i > 2; i--) if (i != config_dir_fd) close( i );
++            _exit( save_branches() );
++        }
++        if (registry_saver == -1)  /* дочірній процес не створено, зберігаємо тут, як раніше */
++        {
++            registry_saver = 0;
++            save_branches();
++            if (fchdir( server_dir_fd ) == -1) fatal_error( "chdir to server dir: %s\n", strerror( errno ));
++        }
++        else for (i = 0; i < save_branch_count; i++) make_clean( save_branch_info[i].key );
++    }
+     set_periodic_save_timer();
+ }
+ 
+@@ -2147,6 +2232,7 @@ void flush_registry(void)
+ {
+     int i;
+ 
++    check_registry_saver( 1 );  /* інакше старіша копія могла б замінити цей запис */
+     if (fchdir( config_dir_fd ) == -1) return;
+     for (i = 0; i < save_branch_count; i++)
+     {
+-- 
+2.56.1
+
