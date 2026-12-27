@@ -30,7 +30,7 @@ it through Steam. The three games share one Steam library: choose one, and CS Ma
 | **Counter-Strike&nbsp;2** | DXMT, which turns Direct3D 11 into Metal | Limited to 120 FPS |
 
 > [!WARNING]
-> **VAC has not been tested in 1.1.5.** Read the [known limits](#known-limits) before you play online.
+> **VAC has not been tested in 1.1.6.** Read the [known limits](#known-limits) before you play online.
 
 ## Which one do I choose?
 
@@ -46,16 +46,19 @@ you can use them independently.
 
 ## Install the app
 
-**[Download CS Mac 1.1.5 for Apple Silicon (DMG)][dmg]**
+Version 1.1.6 fixes Wine startup when the host name is unavailable and corrects clipped glyphs in GDI.
+See the [independent review and measurements](CS_MAC_PR_REVIEW_REPORT.md) in Ukrainian.
+
+**[Download CS Mac 1.1.6 for Apple Silicon (DMG)][dmg]**
 
 The app is ad hoc signed. It has no Developer ID signature or Apple notarization.
 
-1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.1.5.dmg: OK`.
+1. Save the DMG in Downloads. Run this in Terminal and continue only if it prints `CS-Mac-1.1.6.dmg: OK`.
 
    ```sh
    cd ~/Downloads && \
-     printf '%s  %s\n' 'e20909a1a4cee626f1f210efd904957f9b7762a165c47c1909cc3131c937b21e' \
-       'CS-Mac-1.1.5.dmg' | shasum -a 256 -c -
+     printf '%s  %s\n' '235162b0456de092fadc4d5e3cd25f9cb62a5fce32e08af1190872b769cc9710' \
+       'CS-Mac-1.1.6.dmg' | shasum -a 256 -c -
    ```
 
 2. Open the DMG, drag **CS Mac.app** into **Applications**, then open the installed copy.
@@ -79,17 +82,17 @@ For a source installation, back up your build and prefix before updating. Patch 
 <summary><b>Files of this release, and where the app keeps Steam</b></summary>
 <br>
 
-[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/ee0e6881d84acdffac6412caa80cfa8ce1da49f2) ·
-[Patches](https://github.com/nrnwest/cs-run-in-mac/tree/v1.1.5/patches) ·
-[sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/v1.1.5/sources.lock) ·
-[Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/manifest.json) ·
-[SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/sbom.cdx.json) ·
-[Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/SHA256SUMS) ·
-[All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.5)
+[Build commit](https://github.com/nrnwest/cs-run-in-mac/commit/4962261cbe59ee771a6c4dd42e23e652d750c131) ·
+[Patches](https://github.com/nrnwest/cs-run-in-mac/tree/v1.1.6/patches) ·
+[sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/v1.1.6/sources.lock) ·
+[Manifest](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/manifest.json) ·
+[SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/sbom.cdx.json) ·
+[Checksums](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/SHA256SUMS) ·
+[All assets](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.6)
 
 The app keeps its own Steam installation under `~/Library/Application Support/CS Mac/prefix`. It won't reuse a source
 build's prefix. Wine runs with your account's permissions.
-[Packaging and test notes in Ukrainian](docs/release-115.md).
+[Packaging and test notes in Ukrainian](docs/release-116.md).
 
 </details>
 
@@ -140,7 +143,7 @@ uses absolute library paths. The installer stops if the app or desktop shortcut 
   downloads Steam. Run `./install.sh --unified` afterwards to reuse the completed build and install Steam. The
   installer checks Valve's download against the pinned SHA-256 and Authenticode signature. If Valve changes the file,
   installation stops until the new version is verified.
-- [CS Mac 1.1.5 build instructions and Metal compiler selection](docs/release-115.md#відтворення), in Ukrainian.
+- [CS Mac 1.1.6 build instructions and Metal compiler selection](docs/release-116.md#відтворення), in Ukrainian.
 
 </details>
 
@@ -188,7 +191,7 @@ The rows come from different sessions, so compare each one only with its own "be
 
 | | What is known |
 |---|---|
-| **VAC** | Not tested in 1.1.5 |
+| **VAC** | Not tested in 1.1.6 |
 | **Online play** | In [earlier tests](patches/experimental/README.md) one server disconnected after about 100 s. |
 | **Crashes** | An intermittent `libcef` crash remains unresolved |
 | **Your files** | Wine runs with your account's permissions. It is **not a security sandbox** |
@@ -196,7 +199,7 @@ The rows come from different sessions, so compare each one only with its own "be
 
 The disconnect occurred with and without graphics changes. Another server stayed connected for 20 minutes without input.
 
-More in the [build and test results](docs/release-115.md), in Ukrainian.
+More in the [build and test results](docs/release-116.md), in Ukrainian.
 
 ## Check what you build
 
@@ -213,7 +216,7 @@ package, Steam client, game, or login data is bundled.
   the recorded inputs. They cannot prove that the code is harmless or that the repository itself is authentic.
 - The Wine prefix at `~/.cs-run-in-mac-unified/prefix` is **not a security sandbox**. The installer removes external
   drive mappings before starting Steam Setup. Wine processes still run with your account's permissions.
-- Two clean builds of 1.1.5 produced different [DMG files](docs/release-115.md).
+- Two clean builds of 1.1.6 produced different [DMG files](docs/release-116.md).
 
 ## For developers
 
@@ -294,7 +297,7 @@ In the unified local build, open **Steam Wine.app** and choose a game in your li
 32-bit OpenGL. CS2 uses DXMT with a 120 FPS limit. Before you switch from another copy of Steam, close that one from
 the Steam menu. You do not need separate shortcuts for each game.
 
-[Prototype measurements](docs/steam-unified.md) · [Release build and limits](docs/release-115.md)
+[Prototype measurements](docs/steam-unified.md) · [Release build and limits](docs/release-116.md)
 
 </details>
 
@@ -311,4 +314,4 @@ See [sources.lock](sources.lock) for details.
 
 For questions or suggestions, email me at [nrnwest@gmail.com](mailto:nrnwest@gmail.com).
 
-[dmg]: https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/CS-Mac-1.1.5.dmg
+[dmg]: https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/CS-Mac-1.1.6.dmg

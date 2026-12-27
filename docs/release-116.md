@@ -73,3 +73,28 @@ CFLAGS='-O2 -g0' CXXFLAGS='-O2 -g0' ../wine-11.0/configure --enable-archs=i386,x
 SHA-256 win32u.so обох збірок — `95bf018953240c844f0bbdb736e8047d3b6a4e879ecb2900ab13741d4cf7c3d4`.
 У кожній копії DXMT успішні 172 кроки Ninja. З дев’яти файлів відрізнявся лише winemetal.dll.
 Після нормалізації часу й контрольної суми PE та шляху до збірки Wine файли збіглися.
+
+## Пакування і контрольна перевірка
+
+[Коміт](https://github.com/nrnwest/cs-run-in-mac/commit/4962261cbe59ee771a6c4dd42e23e652d750c131) ·
+[Реліз](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.6) ·
+[Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/manifest.json) ·
+[SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/sbom.cdx.json) ·
+[SHA256SUMS](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/SHA256SUMS)
+
+Архіви джерел побайтово ідентичні. У кожному 255 файлів. Після розпакування пройшли перевірка джерел
+та `make -n status`. У маніфестах підписаних застосунків збіглися шляхи. Відрізняються 10 із 1824 файлів,
+зокрема CSMac, osslsigncode, comm.drv16, п’ять динамічних бібліотек, runtime.json та CodeResources.
+Бітової відтворюваності DMG не досягнуто.
+
+Обидва образи перевірено через hdiutil, змонтовано лише для читання та звірено з маніфестами й підписами.
+Для кожної копії Wine з пакета створено чистий тестовий профіль. Після wineboot тест glyph-sign.c із PR #7
+показав 0 обрізань зі 160 в обох збірках. На чистій збірці з #6 без зміни Wine отримано 160 зі 160.
+Це результат GDI. Перевірка HTML у самій грі залишається відкритою.
+
+| Збірка | SHA-256 образу |
+|---|---|
+| A, опублікована | `235162b0456de092fadc4d5e3cd25f9cb62a5fce32e08af1190872b769cc9710` |
+| B, контрольна | `eb60e5e0ae6e5b2f3abb760d779a226308a26824cf0eca8320ae99e0cab7b5bd` |
+
+Повторно завантажено сім файлів релізу. Усі збіглися з копією A. Завантажений DMG пройшов hdiutil verify.

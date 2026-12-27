@@ -31,7 +31,7 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
 | **Counter-Strike&nbsp;2** | DXMT, який перетворює Direct3D 11 на Metal | Ліміт 120 FPS |
 
 > [!WARNING]
-> **VAC для 1.1.5 не перевіряли.** Перед грою онлайн прочитайте [відомі обмеження](#відомі-обмеження).
+> **VAC для 1.1.6 не перевіряли.** Перед грою онлайн прочитайте [відомі обмеження](#відомі-обмеження).
 
 ## Що вибрати?
 
@@ -47,17 +47,20 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
 
 ## Встановити застосунок
 
-**[Завантажити CS Mac 1.1.5 для Apple Silicon (DMG)][dmg]**
+Версія 1.1.6 виправляє запуск Wine за відсутності канонічного імені вузла та обрізання гліфів у GDI.
+Дивіться [незалежний огляд і результати вимірювань](CS_MAC_PR_REVIEW_REPORT.md).
+
+**[Завантажити CS Mac 1.1.6 для Apple Silicon (DMG)][dmg]**
 
 Застосунок має локальний підпис ad hoc. Підпису Developer ID та нотаризації Apple немає.
 
 1. Збережіть DMG у «Завантаженнях». Виконайте команду в Терміналі й продовжуйте лише за результату
-   `CS-Mac-1.1.5.dmg: OK`.
+   `CS-Mac-1.1.6.dmg: OK`.
 
    ```sh
    cd ~/Downloads && \
-     printf '%s  %s\n' 'e20909a1a4cee626f1f210efd904957f9b7762a165c47c1909cc3131c937b21e' \
-       'CS-Mac-1.1.5.dmg' | shasum -a 256 -c -
+     printf '%s  %s\n' '235162b0456de092fadc4d5e3cd25f9cb62a5fce32e08af1190872b769cc9710' \
+       'CS-Mac-1.1.6.dmg' | shasum -a 256 -c -
    ```
 
 2. Відкрийте DMG, перетягніть **CS Mac.app** у «Програми» й відкрийте встановлену копію.
@@ -82,16 +85,16 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
 <summary><b>Файли релізу та розташування Steam</b></summary>
 <br>
 
-[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/ee0e6881d84acdffac6412caa80cfa8ce1da49f2) ·
-[Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/v1.1.5/patches) ·
-[sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/v1.1.5/sources.lock) ·
-[Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/manifest.json) ·
-[SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/sbom.cdx.json) ·
-[Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/SHA256SUMS) ·
-[Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.5)
+[Коміт збірки](https://github.com/nrnwest/cs-run-in-mac/commit/4962261cbe59ee771a6c4dd42e23e652d750c131) ·
+[Патчі](https://github.com/nrnwest/cs-run-in-mac/tree/v1.1.6/patches) ·
+[sources.lock](https://github.com/nrnwest/cs-run-in-mac/blob/v1.1.6/sources.lock) ·
+[Маніфест](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/manifest.json) ·
+[SBOM](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/sbom.cdx.json) ·
+[Контрольні суми](https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/SHA256SUMS) ·
+[Усі файли](https://github.com/nrnwest/cs-run-in-mac/releases/tag/v1.1.6)
 
 Застосунок має окрему інсталяцію Steam у `~/Library/Application Support/CS Mac/prefix`. Префікс збірки з вихідного коду
-залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-115.md).
+залишається окремим. Wine працює з правами вашого користувача. [Пакування та перевірки](docs/release-116.md).
 
 </details>
 
@@ -144,7 +147,7 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
   Обидві команди працюють без завантаження Steam. Далі запустіть `./install.sh --unified`, щоб використати готову
   збірку й установити Steam. Інсталятор перевіряє SHA-256 і підпис Authenticode завантаженого від Valve файлу. Якщо
   Valve замінить файл, встановлення зупиниться до перевірки нової версії.
-- [Збірка CS Mac 1.1.5 і вибір компілятора Metal](docs/release-115.md#відтворення).
+- [Збірка CS Mac 1.1.6 і вибір компілятора Metal](docs/release-116.md#відтворення).
 
 </details>
 
@@ -192,7 +195,7 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
 
 | | Що відомо |
 |---|---|
-| **VAC** | Для 1.1.5 не перевіряли |
+| **VAC** | Для 1.1.6 не перевіряли |
 | **Гра онлайн** | [Раніше](patches/experimental/README.md) один сервер розривав з’єднання приблизно за 100 с. |
 | **Збої** | Періодичний збій `libcef` залишається невирішеним |
 | **Ваші файли** | Wine працює з правами вашого користувача. Він **не ізолює програми від файлів користувача** |
@@ -200,7 +203,7 @@ macOS 27.2+ · Apple Silicon · Wine 11.0 · [MIT](LICENSE)
 
 Відключення повторилось із графічними змінами та без них. Інший сервер тримав зв’язок 20 хвилин без вводу.
 
-Докладніше: [збірка та результати перевірок](docs/release-115.md).
+Докладніше: [збірка та результати перевірок](docs/release-116.md).
 
 ## Перевірте, що збираєте
 
@@ -217,7 +220,7 @@ FreeType, GMP, Nettle, libtasn1 та GnuTLS. Перед запуском мож�
   зафіксованими файлами. Самі по собі вони не гарантують безпечності коду чи автентичності репозиторію.
 - Префікс Wine у `~/.cs-run-in-mac-unified/prefix` **не ізолює програми від файлів користувача**. Перед запуском
   інсталятора Steam скрипт прибирає прив’язки зовнішніх дисків. Процеси Wine зберігають права вашого облікового запису.
-- Дві чисті збірки 1.1.5 дали [різні DMG](docs/release-115.md).
+- Дві чисті збірки 1.1.6 дали [різні DMG](docs/release-116.md).
 
 ## Для розробників
 
@@ -298,7 +301,7 @@ sh scripts/build-steam-app.sh "$HOME/Applications/CS2 Wine.app" \
 використовують 32-бітний OpenGL. CS2 використовує DXMT з лімітом 120 FPS. Перед переходом з іншої копії Steam завершіть
 її через меню Steam. Окремі ярлики для запуску ігор не потрібні.
 
-[Заміри прототипу](docs/steam-unified.md) · [Збірка та обмеження релізу](docs/release-115.md)
+[Заміри прототипу](docs/steam-unified.md) · [Збірка та обмеження релізу](docs/release-116.md)
 
 </details>
 
@@ -315,4 +318,4 @@ Wine і патчі до нього залишаються під LGPL-2.1-or-lat
 
 Якщо маєте запитання чи пропозиції, пишіть мені на [nrnwest@gmail.com](mailto:nrnwest@gmail.com).
 
-[dmg]: https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.5/CS-Mac-1.1.5.dmg
+[dmg]: https://github.com/nrnwest/cs-run-in-mac/releases/download/v1.1.6/CS-Mac-1.1.6.dmg
