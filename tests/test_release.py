@@ -134,7 +134,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn('orderOut', app)
         self.assertIn('WineAppWillActivateNotification', app)
         from scripts import release
-        self.assertEqual(release.VERSION, '1.1.5')
+        self.assertEqual(release.VERSION, '1.1.6')
         self.assertIn('steam-bridge.exe', (ROOT / 'scripts/release.py').read_text())
 
     def test_source_archive_includes_research_tools(self):
@@ -144,6 +144,8 @@ class ReleaseTests(unittest.TestCase):
         commands = [[arg.value for arg in call.args if isinstance(arg, ast.Constant)] for call in calls]
         archive, = [args for args in commands if args[:3] == ['git', '-C', 'archive']]
         self.assertIn('.agents/skills/cs2-mac-research', archive)
+        for file in ('Makefile', 'README.md', 'README.uk.md', 'licenses', 'sources', 'verification'):
+            self.assertIn(file, archive)
 
     def test_bundle_version(self):
         import plistlib
@@ -154,7 +156,7 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'swiftc'):
                     release.bundle(None, None, out)
             info = plistlib.loads((out / 'image/CS Mac.app/Contents/Info.plist').read_bytes())
-            self.assertEqual(info['CFBundleVersion'], '15')
+            self.assertEqual(info['CFBundleVersion'], '16')
             self.assertEqual(info['CFBundleShortVersionString'], release.VERSION)
 
     def test_dock_lifecycle(self):
@@ -172,10 +174,10 @@ class UnifiedBuildTests(unittest.TestCase):
             directory = Path(tmp) / 'series'
             spec = release.unified_wine(directory)
             self.assertEqual(len(release.LOCK['wine']['patches']), 21)
-            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 26)
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 29)
             self.assertEqual(spec['patches'][21]['file'], '0022-metal-view.patch')
-            self.assertEqual(spec['patches'][-2]['file'], '0025-sqrt-zero.patch')
-            self.assertEqual(spec['patches'][-1]['file'], '0026-steam-dock.patch')
+            self.assertEqual(spec['patches'][24]['file'], '0025-sqrt-zero.patch')
+            self.assertEqual(spec['patches'][25]['file'], '0026-steam-dock.patch')
 
     def test_graphics_inputs(self):
         from scripts import release

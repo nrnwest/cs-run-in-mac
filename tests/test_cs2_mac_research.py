@@ -39,6 +39,25 @@ class ResearchTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             return json.loads(result.stdout)
 
+    def test_coverage(self):
+        session = '["12:00:00","12:00:01"]'
+        power = sample("12:00:00", 8, 100) + sample("12:00:01", 9, 2000000100)
+        log = batch("12:00:00.990", 95, "110,1," + ",".join(["10,1"] * 94))
+        result = self.analyze(log, session, power)
+        self.assertEqual(result["hud"]["ge_100"], 1)
+        self.assertEqual(result["hud"]["max_ms"], 110)
+        self.assertEqual(result["ge_100"], 0)
+        pairs = ",".join(["10,1"] * 10)
+        result = self.analyze(batch("12:00:00.100", 10, pairs) + batch("12:00:00.900", 90, pairs), session)
+        self.assertAlmostEqual(result["coverage"], .2)
+        self.assertIsNone(result["session_fps"])
+
+    def test_complete_session(self):
+        log = batch("12:00:01.000", 100, ",".join(["10,1"] * 100))
+        result = self.analyze(log, '["12:00:00","12:00:01"]')
+        self.assertAlmostEqual(result["coverage"], 1.)
+        self.assertAlmostEqual(result["session_fps"], 100.)
+
     def test_tail(self):
         r = self.analyze("noise\n" + batch("12:00:01.100", 101, "10,6," * 99 + "110,8"))
         self.assertAlmostEqual(r["fps"], 100000 / 1100)

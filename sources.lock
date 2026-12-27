@@ -569,6 +569,27 @@
           "origin": "CS Mac, Wine 11.0, cs-mac/11.0-rc115 після 0025-sqrt-zero.patch",
           "license": "LGPL-2.1-or-later",
           "sha256": "05522db669df3b46568d1e84e536b4d460cbbb544f4157e0848a2c589da75c36"
+        },
+        {
+          "file": "0027-wineboot-computer-name.patch",
+          "commit": "93cb2a6de8093bd63c47edef05bf617539aa9c35",
+          "origin": "WineHQ 00f88cd59bb1b867d1b8b0064eb442583c1eefbf, Tim Clem, PR #4",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "a2d2068848d2f6755b44c1518854189e1c6b4e52e20def1ddd54a6440eeb9bcf"
+        },
+        {
+          "file": "0028-win32u-glyph-sign.patch",
+          "commit": "1aefb48daaf3c349aeb0ee056b7873802412c9e5",
+          "origin": "sivefunc, PR #7, f30b5bf495b1a78a3105c7dcd895c44badd99bc7",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "791c545e26b29280a922e2eb519b4baf0c1d5e57a6995fd31cee43151e661dd2"
+        },
+        {
+          "file": "0029-win32u-fixed-multiply.patch",
+          "commit": "e5d58342d165ed90e83e70d3d8c4f7ec85869baf",
+          "origin": "CS Mac, cs-mac/11.0-rc116, безпечне множення після 0028",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "ec82fc46bf0d1d7ad3a150f0d6b55d8bacd7d2402d0b089db19453afe9f2e1c4"
         }
       ]
     },

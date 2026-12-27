@@ -3,3 +3,6 @@
 0024-state-pairs.patch
 0025-sqrt-zero.patch
 0026-steam-dock.patch
+0027-wineboot-computer-name.patch
+0028-win32u-glyph-sign.patch
+0029-win32u-fixed-multiply.patch

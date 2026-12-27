@@ -30,6 +30,7 @@ def window(path):
 
 def read_hud(path, start, end):
     rows = []
+    intervals = []
     previous = identity = None
     first_errors = last_errors = timing_gaps = 0
     with path.open(errors="replace") as stream:
@@ -62,12 +63,15 @@ def read_hud(path, start, end):
                     timing_gaps += abs((t - last) * 1000 - sum(data[2::2])) > 4
             previous = t, index, len(pairs)
             for interval, gpu in reversed(pairs):
-                if start <= round(t, 6) < end:
+                left, right = round(t - interval / 1000, 6), round(t, 6)
+                if left < end and right > start:
+                    intervals.append((left, right))
+                if start <= right < end:
                     rows.append((interval, gpu, round(t, 6)))
                 t -= interval / 1000
     if not rows:
         raise ValueError("У вибраному інтервалі немає кадрів")
-    return rows, min(first_errors, last_errors), timing_gaps
+    return rows, min(first_errors, last_errors), timing_gaps, intervals
 
 
 def read_power(path, start, end, warnings):
@@ -101,9 +105,35 @@ def read_power(path, start, end, warnings):
                 peak_footprint_bytes=max(row[3] for row in rows))
 
 
+def frame_stats(rows):
+    frames, gpu, _ = zip(*rows)
+    ordered = sorted(frames)
+    n = len(frames)
+    duration = math.fsum(frames) / 1000
+    return dict(frames=n, seconds=duration, fps=n / duration,
+                low_1_fps=1000 / mean(ordered[-math.ceil(n / 100):]),
+                p99_ms=ordered[math.ceil(0.99 * n) - 1], max_ms=ordered[-1],
+                over_12_5=sum(x > 12.5 for x in frames),
+                ge_50=sum(x >= 50 for x in frames), ge_100=sum(x >= 100 for x in frames),
+                gpu_mean_ms=mean(gpu))
+
+
 def analyze(args):
     start, end = window(args.session)
-    rows, ids, gaps = read_hud(args.log, start, end)
+    rows, ids, gaps, intervals = read_hud(args.log, start, end)
+    hud = frame_stats(rows)
+    coverage = session_fps = None
+    if args.session:
+        covered = 0.0
+        edge = start
+        contiguous = True
+        for left, right in sorted(intervals):
+            contiguous &= left == edge and right <= end
+            covered += max(0.0, min(end, right) - max(edge, left))
+            edge = max(edge, right)
+        coverage = covered / (end - start)
+        if not ids and not gaps and contiguous and edge == end:
+            session_fps = len(intervals) / (end - start)
     warnings = set()
     power = read_power(args.power, start, end, warnings) if args.power else None
     if power:
@@ -123,23 +153,16 @@ def analyze(args):
         if len(aligned) != len(rows):
             warnings.add("Відкинуто кадри поза межами вимірів енергії")
         rows = aligned
-    frames, gpu, _ = zip(*rows)
-    ordered = sorted(frames)
-    n = len(frames)
-    duration = math.fsum(frames) / 1000
+    stats = frame_stats(rows) if power else hud
+    duration = stats["seconds"]
     if ids or gaps:
         warnings.add("Перевірте нумерацію та час пакетів HUD")
     if args.session and abs(duration - (end - start)) > 0.05:
         warnings.add("Сума інтервалів кадрів відрізняється від тривалості сеансу")
     if power and abs(power["seconds"] - duration) > 0.05:
         warnings.add("Тривалість вимірів енергії та кадрів різна")
-    return dict(frames=n, seconds=duration, fps=n / duration,
-                low_1_fps=1000 / mean(ordered[-math.ceil(n / 100):]),
-                p99_ms=ordered[math.ceil(0.99 * n) - 1], max_ms=ordered[-1],
-                over_12_5=sum(x > 12.5 for x in frames),
-                ge_50=sum(x >= 50 for x in frames), ge_100=sum(x >= 100 for x in frames),
-                gpu_mean_ms=mean(gpu), id_gaps=ids, timing_gaps=gaps,
-                power=power, warnings=sorted(warnings))
+    return dict(**stats, hud=hud, coverage=coverage, session_fps=session_fps,
+                id_gaps=ids, timing_gaps=gaps, power=power, warnings=sorted(warnings))
 
 
 if __name__ == "__main__":

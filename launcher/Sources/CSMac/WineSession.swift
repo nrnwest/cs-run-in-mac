@@ -52,7 +52,14 @@ struct WineSession {
         else { return false }
         let args = parts.dropFirst().drop(while: { $0.isEmpty })
         let env = args.dropFirst(Int(argc)).drop(while: { $0.isEmpty }).prefix(while: { !$0.isEmpty })
-        return env.contains { $0.elementsEqual(("WINEPREFIX=" + prefix.path).utf8) }
+        let key = "WINEPREFIX=".utf8
+        guard let entry = env.first(where: { $0.starts(with: key) }),
+              let path = String(bytes: entry.dropFirst(key.count), encoding: .utf8), path.hasPrefix("/")
+        else { return false }
+        var expected = stat(), actual = stat()
+        guard stat(prefix.path, &expected) == 0, expected.st_uid == getuid(),
+              (expected.st_mode & S_IFMT) == S_IFDIR, stat(path, &actual) == 0 else { return false }
+        return actual.st_dev == expected.st_dev && actual.st_ino == expected.st_ino
     }
 
     private func identity(_ pid: pid_t) -> UInt64? {

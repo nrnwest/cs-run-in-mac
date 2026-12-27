@@ -1,4 +1,5 @@
 """Перевірити обидві гри за журналом Steam і кадрами з тестового prefix."""
+import argparse
 import csv
 from datetime import datetime
 import re
@@ -6,10 +7,28 @@ import sys
 from pathlib import Path
 from statistics import mean
 
-drive = Path(sys.argv[1]) / 'drive_c'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('prefix', type=Path)
+mode = parser.add_mutually_exclusive_group(required=True)
+mode.add_argument('--archive', action='store_true', help='Перевірити останній запуск в архіві')
+mode.add_argument('--since', type=datetime.fromisoformat, help='Локальний час перед запуском у форматі ISO')
+args = parser.parse_args()
+drive = args.prefix / 'drive_c'
 log = (drive / 'Program Files (x86)/Steam/logs/gameprocess_log.txt').read_text(errors='replace')
 for app, mod, level in [('10', 'cstrike', 'de_dust2'), ('80', 'czero', 'de_dust2_cz')]:
     entries = list(re.finditer(rf'AppID {app} adding PID (\d+) as a tracked process .*?\\hl\.exe".*', log))
+    if args.since:
+        recent = []
+        for entry in entries:
+            line = log[log.rfind('\n', 0, entry.start()) + 1:entry.start()]
+            stamp = re.search(r'\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\]', line)
+            if not stamp:
+                sys.exit(f'{mod} — невідомий час запуску')
+            if datetime.fromisoformat(stamp[1]).timestamp() >= args.since.timestamp():
+                recent.append(entry)
+        if len(recent) != 1:
+            sys.exit(f'{mod} — очікувався один новий запуск, знайдено {len(recent)}')
+        entries = recent
     if not entries:
         sys.exit(f'{mod} — Steam не запустив hl.exe')
     launch = entries[-1]

@@ -39,6 +39,11 @@ final class WineSessionTests: XCTestCase {
         XCTAssertFalse(matches(path, env, "HOME=/tmp"))
         XCTAssertFalse(matches("/tmp/wine", "wine", env))
         XCTAssertFalse(session.matches(Data()))
+        let alias = root.appendingPathComponent("alias")
+        XCTAssertNoThrow(try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: prefix))
+        XCTAssertTrue(matches(path, "wine", "WINEPREFIX=" + alias.path))
+        XCTAssertFalse(matches(path, "wine", "WINEPREFIX=" + root.path))
+        XCTAssertFalse(matches(path, "wine", "WINEPREFIX=alias"))
     }
 
     func testSelectiveCleanup() {

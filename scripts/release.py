@@ -18,7 +18,7 @@ else:
     import wine
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.1.5'
+VERSION = '1.1.6'
 TITLE = 'CS-Mac-' + VERSION
 LOCK = json.loads((ROOT / 'sources.lock').read_text())
 TOOLS = {spec['archive']: (spec['license'], spec['sha256']) for spec in LOCK['release_verifier']}
@@ -227,7 +227,7 @@ def bundle(build, tools, out):
     with (contents / 'Info.plist').open('wb') as info:
         plistlib.dump(dict(CFBundleName='CS Mac', CFBundleIdentifier='local.csmac.launcher',
                             CFBundleExecutable=binary.name, CFBundlePackageType='APPL',
-                            CFBundleShortVersionString=VERSION, CFBundleVersion='15',
+                            CFBundleShortVersionString=VERSION, CFBundleVersion='16',
                             LSMinimumSystemVersion='27.2', NSHighResolutionCapable=True), info)
     run('/usr/bin/swiftc', '-O', '-parse-as-library', '-module-cache-path', out / 'modules',
         *sorted((ROOT / 'launcher/Sources/CSMac').glob('*.swift')), '-o', binary)
@@ -343,7 +343,7 @@ def package(root):
     })
     run('git', '-C', ROOT, 'archive', '--format=tar.gz', '--prefix=cs-run-in-mac/',
         '-o', dist / (TITLE + '-source.tar.gz'), commit, 'launcher', 'scripts', 'config', 'tests',
-        'sources', 'verification', 'patches', 'licenses', 'LICENSE', 'sources.lock', 'README.md',
+        'sources', 'verification', 'patches', 'licenses', 'LICENSE', 'sources.lock', 'README.md', 'README.uk.md', 'Makefile',
         'install.sh', 'docs', '.agents/skills/plan-loop', '.agents/skills/cs2-mac-research')
     for name in TOOLS:
         shutil.copyfile(tools / name, dist / name)
