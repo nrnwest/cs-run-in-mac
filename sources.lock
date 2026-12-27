@@ -176,6 +176,10 @@
     "opengl32_i386_flags": [
       "-msse2",
       "-mfpmath=sse"
+    ],
+    "dsound_i386_flags": [
+      "-msse2",
+      "-mfpmath=sse"
     ]
   },
   "freetype": {
