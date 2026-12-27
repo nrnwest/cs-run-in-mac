@@ -590,6 +590,13 @@
           "origin": "CS Mac, cs-mac/11.0-rc116, безпечне множення після 0028",
           "license": "LGPL-2.1-or-later",
           "sha256": "ec82fc46bf0d1d7ad3a150f0d6b55d8bacd7d2402d0b089db19453afe9f2e1c4"
+        },
+        {
+          "file": "0030-server-registry-save.patch",
+          "commit": "29ac06caef93eaede6338bd4d66e4dee36c03964",
+          "origin": "sivefunc, PR #2, гілка Wine cs-mac/11.0 після 0029-win32u-fixed-multiply.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "3ce7bafa76d62986e2896971f4c31acb08e026ccb33f824037dee2af98e9f760"
         }
       ]
     },
