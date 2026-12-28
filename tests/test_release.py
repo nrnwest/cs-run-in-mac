@@ -174,7 +174,7 @@ class UnifiedBuildTests(unittest.TestCase):
             directory = Path(tmp) / 'series'
             spec = release.unified_wine(directory)
             self.assertEqual(len(release.LOCK['wine']['patches']), 21)
-            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 29)
+            self.assertEqual(len(patches.verified_series(directory, spec['patches'])), 30)
             self.assertEqual(spec['patches'][21]['file'], '0022-metal-view.patch')
             self.assertEqual(spec['patches'][24]['file'], '0025-sqrt-zero.patch')
             self.assertEqual(spec['patches'][25]['file'], '0026-steam-dock.patch')

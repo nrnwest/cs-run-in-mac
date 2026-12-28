@@ -590,6 +590,13 @@
           "origin": "CS Mac, cs-mac/11.0-rc116, безпечне множення після 0028",
           "license": "LGPL-2.1-or-later",
           "sha256": "ec82fc46bf0d1d7ad3a150f0d6b55d8bacd7d2402d0b089db19453afe9f2e1c4"
+        },
+        {
+          "file": "0031-opengl32-even-frames.patch",
+          "commit": "df3c2a5707b0df7bea21d503905e97987bbc049b",
+          "origin": "sivefunc, гілка Wine cs-mac/11.0 після 0029-win32u-fixed-multiply.patch",
+          "license": "LGPL-2.1-or-later",
+          "sha256": "b2cc310654fbf09c92ccb0c49b838fd23f41ee46c69a1853d4a528cc4c81b6f1"
         }
       ]
     },

@@ -1,0 +1,433 @@
+From df3c2a5707b0df7bea21d503905e97987bbc049b Mon Sep 17 00:00:00 2001
+From: sivefunc <sivefunc@tuta.io>
+Date: Sun, 27 Dec 2026 20:21:54 -0400
+Subject: [PATCH] =?UTF-8?q?opengl32,=20winemac:=20=D0=BF=D0=BE=D0=BA=D0=B0?=
+ =?UTF-8?q?=D0=B7=D1=83=D0=B2=D0=B0=D1=82=D0=B8=20=D0=BA=D0=B0=D0=B4=D1=80?=
+ =?UTF-8?q?=D0=B8=20hl.exe=20=D1=87=D0=B5=D1=80=D0=B5=D0=B7=20=D1=80=D1=96?=
+ =?UTF-8?q?=D0=B2=D0=BD=D1=96=20=D0=BF=D1=80=D0=BE=D0=BC=D1=96=D0=B6=D0=BA?=
+ =?UTF-8?q?=D0=B8?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Темп 99,5 FPS майже дорівнює частоті екрана 100 Гц. Тому кожні кілька секунд кадри готові саме тоді, коли macOS забирає кадр для
+наступного оновлення, і близько секунди кожен другий кадр повторюється. WINE_CS_GL_EVEN=1 вмикає окремий потік, який показує
+кадри через рівні проміжки й обминає цей момент. Гра не чекає екрана. Без змінної нічого не змінюється.
+---
+ dlls/opengl32/cs_batch.h        |   2 +
+ dlls/opengl32/cs_even.h         | 208 ++++++++++++++++++++++++++++++++
+ dlls/opengl32/unix_wgl.c        |   6 +
+ dlls/opengl32/wgl.c             |  19 ++-
+ dlls/winemac.drv/cocoa_opengl.m |  51 ++++++++
+ 5 files changed, 282 insertions(+), 4 deletions(-)
+ create mode 100644 dlls/opengl32/cs_even.h
+
+diff --git a/dlls/opengl32/cs_batch.h b/dlls/opengl32/cs_batch.h
+index 651c4e9..db41e4a 100644
+--- a/dlls/opengl32/cs_batch.h
++++ b/dlls/opengl32/cs_batch.h
+@@ -21,6 +21,8 @@ struct cs_batch
+     BOOL indexed;
+     UINT limit, array_checks, state_skips;
+     UINT64 checked_context;
++    UINT showing;                  /* кадр ще показує інший потік, див. cs_even.h */
++    UINT turn_wait, turn_phase;    /* скільки попередній кадр чекав показу і скільки минуло після оновлення екрана, мкс */
+ };
+ 
+ #endif
+diff --git a/dlls/opengl32/cs_even.h b/dlls/opengl32/cs_even.h
+new file mode 100644
+index 0000000..87fd417
+--- /dev/null
++++ b/dlls/opengl32/cs_even.h
+@@ -0,0 +1,208 @@
++/* WINE_CS_GL_EVEN=1: без серій повторених кадрів у hl.exe.
++ *
++ * Темп гри майже дорівнює частоті екрана. Тому кожні кілька секунд кадри готові саме тоді, коли macOS забирає кадр для
++ * наступного оновлення. Один кадр вона встигає забрати, наступний ні, і так близько секунди.
++ * Окремий потік показує кадри через рівні проміжки й обминає цей момент. Гра не чекає екрана і зберігає свій темп. */
++#ifndef CS_EVEN_H
++#define CS_EVEN_H
++
++#include <math.h>
++
++#define EVEN_MARGIN 2000000.0   /* скільки чекає вчасний кадр, нс */
++#define EVEN_MOST   3500000.0   /* найдовше очікування рівного проміжку, нс */
++
++/* Виміряно на macOS 27 з екраном 100 Гц. До 73 % кадрів, показаних від 1,0 мс до оновлення і до 0,5 мс після нього, належать
++ * до серій повторів. Серед інших кадрів таких близько 1 %. Межі взято із запасом. */
++#define EVEN_ZONE_START (-1300000.0)
++#define EVEN_ZONE_END     800000.0
++
++struct cs_even { double last, period, target; int strange, known, stepping; };
++
++/* Кадр готовий у мить now. Повертає мить показу. Якщо темп нерівний, кадр не чекає. */
++static double cs_even_next( struct cs_even *e, double now )
++{
++    double step = now - e->last, late;
++
++    e->last = now;
++    if (e->period && step > e->period * 0.75 && step < e->period * 1.25)
++    {
++        if (e->known < 100) e->known++;
++        e->period += (step - e->period) / e->known;     /* спершу середнє, потім повільне уточнення */
++        e->strange = 0;
++    }
++    else if (!e->period || ++e->strange > 30)           /* початок або інший темп */
++    {
++        e->period = step > 2000000 && step < 34000000 ? step : 0;
++        e->strange = 0;
++        e->known = 1;
++        e->target = 0;
++    }
++    if (!e->period) return now;
++    e->target += e->period;
++    late = now + EVEN_MARGIN - e->target;
++    if (late > e->period / 2 || late < -e->period / 2)  /* гра зупинялася, починаємо відлік знову */
++    {
++        e->target = now + EVEN_MARGIN;
++        return now;
++    }
++    e->target += late * 0.05;
++    if (e->target > now + EVEN_MOST) return now + EVEN_MOST;
++    return e->target > now ? e->target : now;
++}
++
++/* Переносить показ за небезпечний момент. refresh — мить будь-якого оновлення екрана, period — проміжок між оновленнями.
++ * Обидва дорівнюють 0, якщо вони невідомі. */
++static double cs_even_step( struct cs_even *e, double when, double refresh, double period )
++{
++    double x;
++
++    if (!period || !e->period || fabs( e->period - period ) > period * 0.03) { e->stepping = 0; return when; }
++    x = fmod( when - refresh, period );
++    if (x < -period / 2) x += period;
++    else if (x > period / 2) x -= period;
++    /* Після першого перенесення межа ширша, щоб сусідні кадри не потрапляли по різні боки. */
++    if (x > EVEN_ZONE_START - (e->stepping ? 500000 : 0) && x < EVEN_ZONE_END) { e->stepping = 1; return when + EVEN_ZONE_END - x; }
++    e->stepping = 0;
++    return when;
++}
++
++#if defined(__APPLE__) && defined(_WIN64) && !defined(CS_EVEN_TEST)
++
++#include <dlfcn.h>
++#include <pthread.h>
++#include <pthread/qos.h>
++#include <signal.h>
++#include <mach/mach_time.h>
++
++/* Один кадр, який гра вже віддала. Контекст OpenGL спільний для двох потоків, але одночасно ним користується лише один:
++ * наступний виклик OpenGL з потоку гри спершу чекає на показ (batch->showing). */
++static struct { void (*show)( void * ); void *arg, *context; const volatile double *screen; } cs_picture;
++static _Atomic int cs_showing;
++static UINT cs_turn_wait, cs_turn_phase;
++static pthread_mutex_t cs_show_lock = PTHREAD_MUTEX_INITIALIZER;
++static pthread_cond_t cs_show_work = PTHREAD_COND_INITIALIZER, cs_show_done = PTHREAD_COND_INITIALIZER;
++static void *(*cs_get_context)(void);
++static int (*cs_set_context)( void * );
++static void (*cs_gl_flush)(void);
++
++static double cs_clock(void)
++{
++    static mach_timebase_info_data_t base;
++    if (!base.denom) mach_timebase_info( &base );
++    return (double)mach_absolute_time() * base.numer / base.denom;
++}
++
++static void cs_wait_until( double when )
++{
++    mach_timebase_info_data_t base;
++    double now = cs_clock();
++
++    mach_timebase_info( &base );
++    if (when - now > 500000) mach_wait_until( (UINT64)((when - 500000) * base.denom / base.numer) );
++    while (cs_clock() < when) __builtin_ia32_pause();
++}
++
++static void *cs_shower( void *arg )
++{
++    struct cs_even even = { 0 };
++    sigset_t all;
++
++    sigfillset( &all );
++    pthread_sigmask( SIG_BLOCK, &all, NULL );
++    pthread_setname_np( "cs showing" );
++    pthread_set_qos_class_self_np( QOS_CLASS_USER_INTERACTIVE, 0 );
++    for (;;)
++    {
++        double now, when, refresh, period;
++
++        pthread_mutex_lock( &cs_show_lock );
++        while (!cs_showing) pthread_cond_wait( &cs_show_work, &cs_show_lock );
++        pthread_mutex_unlock( &cs_show_lock );
++
++        now = cs_clock();
++        when = cs_even_next( &even, now );
++        refresh = cs_picture.screen[0];
++        period = cs_picture.screen[1];
++        if (fabs( now - refresh ) > 100000000) period = 0;      /* екран давно не повідомляв про оновлення */
++        when = cs_even_step( &even, when, refresh, period );
++        if (when > now)
++        {
++            if (!cs_set_context( cs_picture.context )) cs_gl_flush();   /* графічний процесор тим часом працює */
++            cs_wait_until( when );
++        }
++        when = cs_clock();
++        cs_turn_wait = (when - now) / 1000;
++        cs_turn_phase = period ? fmod( when - refresh + 100 * period, period ) / 1000 : 0;
++        cs_picture.show( cs_picture.arg );
++
++        pthread_mutex_lock( &cs_show_lock );
++        cs_showing = 0;
++        pthread_cond_broadcast( &cs_show_done );
++        pthread_mutex_unlock( &cs_show_lock );
++    }
++    return arg;
++}
++
++static void cs_wait_shown(void)
++{
++    if (!cs_showing) return;
++    pthread_mutex_lock( &cs_show_lock );
++    while (cs_showing) pthread_cond_wait( &cs_show_done, &cs_show_lock );
++    pthread_mutex_unlock( &cs_show_lock );
++}
++
++static void cs_start_shower(void)
++{
++    const char *value = getenv( "WINE_CS_GL_EVEN" );
++    pthread_t thread;
++
++    if (!value || strcmp( value, "1" )) return;
++    cs_get_context = dlsym( RTLD_DEFAULT, "CGLGetCurrentContext" );
++    cs_gl_flush = dlsym( RTLD_DEFAULT, "glFlush" );
++    cs_set_context = dlsym( RTLD_DEFAULT, "CGLSetCurrentContext" );
++    if (!cs_get_context || !cs_gl_flush || !cs_set_context || pthread_create( &thread, NULL, cs_shower, NULL )) cs_set_context = NULL;
++    else pthread_detach( thread );
++}
++
++/* winemac.drv викликає це, коли кадр готовий. Повертає 1, якщо його покаже інший потік. Якщо 0, драйвер показує кадр сам.
++ * screen: мить оновлення екрана та проміжок між оновленнями в наносекундах. */
++__attribute__((visibility("default"))) int cs_show_later( void (*show)( void * ), void *arg, const volatile double *screen )
++{
++    static pthread_once_t once = PTHREAD_ONCE_INIT;
++    TEB *teb = NtCurrentTeb();
++    struct cs_batch *batch;
++
++    if (!teb->WowTebOffset) return 0;
++    /* Цю пам’ять створює лише 32-бітна opengl32.dll у hl.exe. */
++    if (!(batch = ULongToPtr( ((TEB32 *)((char *)teb + teb->WowTebOffset))->glReserved1[6] ))) return 0;
++    pthread_once( &once, cs_start_shower );
++    if (!cs_set_context) return 0;
++    cs_wait_shown();
++    cs_picture.show = show;
++    cs_picture.arg = arg;
++    cs_picture.screen = screen;
++    cs_picture.context = cs_get_context();
++    batch->showing = 1;
++    pthread_mutex_lock( &cs_show_lock );
++    cs_showing = 1;
++    pthread_cond_signal( &cs_show_work );
++    pthread_mutex_unlock( &cs_show_lock );
++    return 1;
++}
++
++/* Потік гри знову користується контекстом. */
++static void cs_shown( struct cs_batch *batch )
++{
++    cs_wait_shown();
++    batch->showing = 0;
++    batch->turn_wait = cs_turn_wait;
++    batch->turn_phase = cs_turn_phase;
++}
++
++#elif !defined(CS_EVEN_TEST)
++
++static void cs_shown( struct cs_batch *batch ) { batch->showing = 0; }
++
++#endif
++
++#endif
+diff --git a/dlls/opengl32/unix_wgl.c b/dlls/opengl32/unix_wgl.c
+index cb16a08..0f9742f 100644
+--- a/dlls/opengl32/unix_wgl.c
++++ b/dlls/opengl32/unix_wgl.c
+@@ -40,6 +40,7 @@
+ #include "unixlib.h"
+ #include "unix_private.h"
+ #include "cs_batch.h"
++#include "cs_even.h"
+ 
+ #include "wine/debug.h"
+ #include "wine/rbtree.h"
+@@ -3129,6 +3130,11 @@ NTSTATUS cs_submit( void *args )
+     const struct opengl_funcs *funcs = NULL;
+     NTSTATUS status;
+ 
++    if (batch->showing)
++    {
++        cs_shown( batch );
++        if (!count) return STATUS_SUCCESS;
++    }
+     if (!count || count > ARRAY_SIZE(batch->commands)) return STATUS_INVALID_PARAMETER;
+     if (batch->stream)
+     {
+diff --git a/dlls/opengl32/wgl.c b/dlls/opengl32/wgl.c
+index 7339778..ffb4e11 100644
+--- a/dlls/opengl32/wgl.c
++++ b/dlls/opengl32/wgl.c
+@@ -1724,7 +1724,7 @@ static LONGLONG cs_now(void)
+ 
+ static struct cs_metrics *cs_start_metrics(void)
+ {
+-    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips,batch_flush_us,previous_write_us\n";
++    static const char header[] = "tick_ms,frame_us,swap_us,sync_us,calls,batches,batch_enabled,foreground,stream_enabled,direct_attrs,indexed_draws,array_draws,array_checks,state_skips,batch_flush_us,previous_write_us,turn_wait_us,turn_phase_us\n";
+     struct cs_metrics *m = calloc( 1, sizeof(*m) );
+     LARGE_INTEGER frequency;
+     char path[96];
+@@ -1744,20 +1744,20 @@ static struct cs_metrics *cs_start_metrics(void)
+ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+ {
+     struct cs_batch *batch = NtCurrentTeb()->glReserved1[6];
+-    char line[288];
++    char line[312];
+     LONGLONG before_write;
+     DWORD written, pid = 0;
+     int len;
+ 
+     if (m->log == INVALID_HANDLE_VALUE || m->frames >= 120000) return;
+     GetWindowThreadProcessId( GetForegroundWindow(), &pid );
+-    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu,%llu\n", GetTickCount(),
++    len = snprintf( line, sizeof(line), "%lu,%llu,%llu,%llu,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%llu,%llu,%u,%u\n", GetTickCount(),
+                     (end - m->last) * 1000000 / m->frequency, (end - start - m->batch_flush) * 1000000 / m->frequency,
+                     m->sync * 1000000 / m->frequency, m->calls, m->batches, !!cs_enabled,
+                     pid == GetCurrentProcessId(), cs_stream && cs_enabled, batch ? batch->direct_attrs : 0,
+                     batch ? batch->indexed_draws : 0, m->array_draws, batch ? batch->array_checks : 0,
+                     batch ? batch->state_skips : 0, m->batch_flush * 1000000 / m->frequency,
+-                    m->previous_write * 1000000 / m->frequency );
++                    m->previous_write * 1000000 / m->frequency, batch ? batch->turn_wait : 0, batch ? batch->turn_phase : 0 );
+     if (batch) batch->direct_attrs = batch->indexed_draws = batch->array_checks = batch->state_skips = 0;
+     before_write = cs_now();
+     if (len > 0 && len < sizeof(line)) WriteFile( m->log, line, len, &written, NULL );
+@@ -1767,6 +1767,12 @@ static void cs_write_frame( struct cs_metrics *m, LONGLONG start, LONGLONG end )
+     m->frames++;
+ }
+ 
++/* Кадр може ще показувати інший потік. Перед викликом, який не проходить через cs_submit, на нього треба дочекатися. */
++static void cs_wait_picture( struct cs_batch *batch )
++{
++    if (batch && batch->showing && !batch->count) WINE_UNIX_CALL( unix_cs_batch, batch );
++}
++
+ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m )
+ {
+     struct cs_batch *batch;
+@@ -1777,7 +1783,10 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+     if (!batch && code == unix_glBegin)
+         NtCurrentTeb()->glReserved1[6] = batch = calloc( 1, sizeof(*batch) );
+     if (!batch || (!batch->count && !batch->resume && !cs_state && code != unix_glBegin))
++    {
++        cs_wait_picture( batch );
+         return WINE_UNIX_CALL( code, args );
++    }
+ 
+     if (!batch->count) batch->teb = (UINT_PTR)NtCurrentTeb();
+     batch->stream = cs_stream;
+@@ -1878,6 +1887,7 @@ static NTSTATUS cs_execute( unsigned int code, void *args, struct cs_metrics *m
+         if (!batch->count)
+         {
+             batch->checked_context = 0;
++            cs_wait_picture( batch );
+             return WINE_UNIX_CALL( code, args );
+         }
+         if (m) m->batches++;
+@@ -1996,6 +2006,7 @@ BOOL WINAPI DllMain( HINSTANCE hinst, DWORD reason, LPVOID reserved )
+             free( m );
+             NtCurrentTeb()->glReserved1[7] = NULL;
+         }
++        cs_wait_picture( NtCurrentTeb()->glReserved1[6] );
+         free( NtCurrentTeb()->glReserved1[6] );
+ #endif
+         free( NtCurrentTeb()->glReserved1[WINE_GL_RESERVED_FORMATS_PTR] );
+diff --git a/dlls/winemac.drv/cocoa_opengl.m b/dlls/winemac.drv/cocoa_opengl.m
+index 2801834..7d2c8ac 100644
+--- a/dlls/winemac.drv/cocoa_opengl.m
++++ b/dlls/winemac.drv/cocoa_opengl.m
+@@ -20,6 +20,8 @@
+ 
+ #define GL_SILENCE_DEPRECATION
+ #include <OpenGL/gl.h>
++#include <dlfcn.h>
++#import <QuartzCore/CADisplayLink.h>
+ #import "cocoa_opengl.h"
+ 
+ #include "macdrv_cocoa.h"
+@@ -328,6 +330,43 @@ void macdrv_update_opengl_context(macdrv_opengl_context c)
+ }
+ }
+ 
++/* Мить останнього відомого оновлення екрана та проміжок між оновленнями, нс. Їх читає opengl32, див. cs_even.h. */
++static volatile double screen_refresh[2];
++
++@interface WineRefreshWatcher : NSObject
++@end
++
++@implementation WineRefreshWatcher
++- (void) refresh:(CADisplayLink*)link
++{
++    screen_refresh[1] = link.duration * 1e9;
++    screen_refresh[0] = link.targetTimestamp * 1e9;
++}
++@end
++
++static void watch_refreshes(NSView *view)
++{
++    if (@available(macOS 14.0, *))
++    {
++        NSScreen* screen = view.window.screen ? view.window.screen : [NSScreen mainScreen];
++        CADisplayLink* link = [screen displayLinkWithTarget:[[WineRefreshWatcher alloc] init] selector:@selector(refresh:)];
++        float rate = screen.maximumFramesPerSecond;
++
++        link.preferredFrameRateRange = CAFrameRateRangeMake(rate, rate, rate);
++        [link addToRunLoop:[NSRunLoop mainRunLoop] forMode:NSRunLoopCommonModes];
++        [link retain];
++    }
++}
++
++static void flush_buffer(void *context)
++{
++@autoreleasepool
++{
++    [(WineOpenGLContext*)context flushBuffer];
++    [(WineOpenGLContext*)context release];
++}
++}
++
+ /***********************************************************************
+  *              macdrv_flush_opengl_context
+  *
+@@ -339,8 +378,20 @@ void macdrv_flush_opengl_context(macdrv_opengl_context c)
+ @autoreleasepool
+ {
+     WineOpenGLContext *context = (WineOpenGLContext*)c;
++    static int (*show_later)(void (*)(void*), void*, const volatile double*);
++    static dispatch_once_t once, watch;
++
++    /* opengl32 може показати кадр з іншого потоку, див. cs_even.h */
++    dispatch_once(&once, ^{ show_later = dlsym(RTLD_DEFAULT, "cs_show_later"); });
+ 
+     macdrv_update_opengl_context(c);
++    [context retain];       /* до кінця показу */
++    if (show_later && show_later(flush_buffer, context, screen_refresh))
++    {
++        dispatch_once(&watch, ^{ NSView* view = [context.view retain]; OnMainThreadAsync(^{ watch_refreshes(view); [view release]; }); });
++        return;
++    }
++    [context release];
+     [context flushBuffer];
+ }
+ }
+-- 
+2.56.1
+
